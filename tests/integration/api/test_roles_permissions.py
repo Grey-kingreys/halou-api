@@ -1,4 +1,4 @@
-"""Tests du gestionnaire des rôles et des permissions (super-administrateur)."""
+"""Tests du gestionnaire des rôles et des permissions (administrateur)."""
 
 from httpx import AsyncClient
 
@@ -32,9 +32,9 @@ async def test_catalog_and_matrix_are_reserved_to_super_admin(
 async def test_roles_list_shows_effective_and_default_permissions(client: AsyncClient, admin_headers: dict) -> None:
     """Les trois rôles prévus d'abord, avec permissions, valeurs par défaut et nombre de comptes."""
     response = await client.get(ROLES, headers=admin_headers)
-    assert [r["name"] for r in response.json()] == ["Super-administrateur", "Linguiste", "Analyste"]
+    assert [r["name"] for r in response.json()] == ["Administrateur", "Linguiste", "Collaborateur"]
     roles = {r["name"]: r for r in response.json()}
-    admin, editor = roles["Super-administrateur"], roles["Linguiste"]
+    admin, editor = roles["Administrateur"], roles["Linguiste"]
     assert admin["isLocked"] is True and "users:manage" in admin["permissions"]
     assert editor["isSystem"] is True and editor["isLocked"] is False
     assert editor["permissions"] == editor["defaultPermissions"]
@@ -61,7 +61,7 @@ async def test_changing_a_role_applies_at_once_and_is_audited(
 
 async def test_reset_restores_default_permissions(client: AsyncClient, admin_headers: dict) -> None:
     """POST /roles/{id}/reset : retour aux permissions par défaut ; refusé pour un rôle personnalisé."""
-    manager = (await roles_by_name(client, admin_headers))["Analyste"]
+    manager = (await roles_by_name(client, admin_headers))["Collaborateur"]
     await client.patch(f"{ROLES}/{manager['id']}", json={"permissions": ["dashboard:read"]}, headers=admin_headers)
     reset = await client.post(f"{ROLES}/{manager['id']}/reset", headers=admin_headers)
     assert reset.status_code == 200
@@ -71,8 +71,8 @@ async def test_reset_restores_default_permissions(client: AsyncClient, admin_hea
 
 
 async def test_super_admin_role_is_locked(client: AsyncClient, admin_headers: dict) -> None:
-    """Impossible de retirer une permission au Super-administrateur, de le renommer ou de le supprimer."""
-    admin = (await roles_by_name(client, admin_headers))["Super-administrateur"]
+    """Impossible de retirer une permission au Administrateur, de le renommer ou de le supprimer."""
+    admin = (await roles_by_name(client, admin_headers))["Administrateur"]
     url = f"{ROLES}/{admin['id']}"
     assert (await client.patch(url, json={"permissions": []}, headers=admin_headers)).status_code == 422
     assert (await client.patch(url, json={"name": "Chef"}, headers=admin_headers)).status_code == 422

@@ -22,7 +22,26 @@ EXPORT_HEADERS = (
 
 
 def _hours(ms: int) -> float:
-    return round(ms / 3_600_000, 2)
+    return round(ms / 3_600_000, 4)
+
+
+def _group(rows: list[tuple]) -> dict[str, dict]:
+    """Regroupe des agrégats (valeur, statut, nombre, durée) en volumes collectés et validés par valeur."""
+    groups: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for value, status, count, ms in rows:
+        group = groups[value or "inconnu"]
+        group["recordings"] += count
+        group["ms"] += ms
+        if status == RecordingStatus.VALIDATED:
+            group["validated_ms"] += ms
+    return {
+        key: {
+            "recordings": group["recordings"],
+            "hours_recorded": _hours(group["ms"]),
+            "hours_validated": _hours(group["validated_ms"]),
+        }
+        for key, group in sorted(groups.items())
+    }
 
 
 class DashboardService:
@@ -47,11 +66,9 @@ class DashboardService:
                 per_language[code]["validated_ms"] += ms
                 totals["validated_ms"] += ms
 
-        async def breakdown(column) -> dict[str, int]:
-            counts: dict[str, int] = defaultdict(int)
-            for value, _status, n, _ms in await self.recordings.totals_by(column):
-                counts[value or "inconnu"] += n
-            return dict(sorted(counts.items()))
+        async def breakdown(column) -> dict[str, dict]:
+            rows = await self.recordings.totals_by_mode() if column is None else await self.recordings.totals_by(column)
+            return _group(rows)
 
         contributors = await ContributorRepository(self.session).count_by_language()
         published = await PromptRepository(self.session).count_published()
@@ -81,6 +98,7 @@ class DashboardService:
             "by_gender": await breakdown(Recording.speaker_gender),
             "by_age_range": await breakdown(Recording.speaker_age_range),
             "by_region": await breakdown(Recording.speaker_region),
+            "by_mode": await breakdown(None),
         }
 
     async def export_manifest(
@@ -129,3 +147,28 @@ class DashboardService:
 def _native_text(recording: Recording) -> str:
     audio = recording.prompt.audio_for(recording.language_code) if recording.prompt else None
     return (audio.text_native or "") if audio else ""
+
+
+async def export_huggingface(
+    session: AsyncSession, language_code: str | None, status: RecordingStatus, user: AuthenticatedUser
+):
+    """Archive Hugging Face (WEB-04) des voix au statut demandé, tracée au journal en Avertissement.
+
+    Returns:
+        (chemin du zip temporaire, nombre de voix).
+    """
+    from app.services.collection.huggingface_export import build_archive
+
+    rows = list(await RecordingRepository(session).export_rows(language_code=language_code, status=status))
+    path, written = build_archive(rows, language_code, status)
+    await AuditService(session).log(
+        actor=user.full_name,
+        actor_id=user.id,
+        action=AuditAction.EXPORT,
+        module="Jeu de données",
+        resource=f"Hugging Face · {language_code or 'toutes langues'} · {status}",
+        level=LogLevel.WARNING,
+        ip_address=user.ip,
+        details={"rows": written},
+    )
+    return path, written

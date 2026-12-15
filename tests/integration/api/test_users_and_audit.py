@@ -7,7 +7,7 @@ async def test_only_super_admin_manages_accounts(
     client: AsyncClient, admin_headers: dict, linguist_headers: dict
 ) -> None:
     assert (await client.get("/api/v1/admin/users", headers=linguist_headers)).status_code == 403
-    payload = {"email": "Mande@Test.gn", "fullName": "Mande", "role": "Analyste", "password": "Solide!Mot2026"}
+    payload = {"email": "Mande@Test.gn", "fullName": "Mande", "role": "Collaborateur", "password": "Solide!Mot2026"}
     created = await client.post("/api/v1/admin/users", json=payload, headers=admin_headers)
     assert created.status_code == 201, created.text
     assert created.json()["email"] == "mande@test.gn"

@@ -26,7 +26,7 @@ class UserRepository(BaseRepository[User]):
         return result.unique().scalar_one_or_none()
 
     async def count_active_with_role(self, role_name: str) -> int:
-        """Compte les comptes actifs d'un rôle (ex. : il doit toujours rester un super-administrateur).
+        """Compte les comptes actifs d'un rôle (ex. : il doit toujours rester un administrateur).
 
         Args:
             role_name: nom du rôle.

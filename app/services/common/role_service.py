@@ -1,9 +1,9 @@
-"""Ce fichier sert à porter les règles du gestionnaire des rôles et des permissions (super-administrateur).
+"""Ce fichier sert à porter les règles du gestionnaire des rôles et des permissions (administrateur).
 
 Règles :
-- le Super-administrateur a toutes les permissions, non modifiables : personne ne peut s'enfermer dehors ;
-- `users:manage` est réservée au Super-administrateur (sinon : création d'un compte super-admin détournée) ;
-- Linguiste et Analyste gardent leur nom ; leurs permissions s'ajustent et se rétablissent par défaut ;
+- le Administrateur a toutes les permissions, non modifiables : personne ne peut s'enfermer dehors ;
+- `users:manage` est réservée au Administrateur (sinon : création d'un compte super-admin détournée) ;
+- Linguiste et Collaborateur gardent leur nom ; leurs permissions s'ajustent et se rétablissent par défaut ;
 - un rôle personnalisé porte un nom unique (casse ignorée) et ne se supprime que s'il n'a plus de compte ;
 - un changement prend effet à la requête suivante des comptes concernés (permissions relues à chaque appel) ;
 - chaque changement est tracé au journal en niveau « Avertissement », avec les permissions ajoutées et retirées.
@@ -129,7 +129,7 @@ class RoleService:
 
         Args:
             payload: nom, description et permissions.
-            admin: super-administrateur authentifié.
+            admin: administrateur authentifié.
 
         Returns:
             Le rôle créé, mis en forme.
@@ -157,7 +157,7 @@ class RoleService:
         Args:
             role_id: identifiant du rôle.
             payload: champs modifiés ; `permissions` est la liste complète voulue.
-            admin: super-administrateur authentifié.
+            admin: administrateur authentifié.
 
         Returns:
             Le rôle modifié, mis en forme.
@@ -165,7 +165,7 @@ class RoleService:
         Raises:
             NotFoundError: rôle inconnu.
             ConflictError: nouveau nom déjà pris.
-            ValidationError: renommage d'un rôle prévu, permissions du Super-administrateur, permission réservée.
+            ValidationError: renommage d'un rôle prévu, permissions du Administrateur, permission réservée.
         """
         role = await self.repo.get_or_404(role_id)
         changes = payload.model_dump(exclude_unset=True)
@@ -174,7 +174,7 @@ class RoleService:
             name = self._clean_name(changes["name"])
             if name != role.name:
                 if is_system_role(role.name):
-                    raise ValidationError("Les rôles Super-administrateur, Linguiste et Analyste ne se renomment pas.")
+                    raise ValidationError("Les rôles Administrateur, Linguiste et Collaborateur ne se renomment pas.")
                 await self._ensure_name_free(name, ignore_id=role.id)
                 fields["name"] = name
         if "description" in changes:
@@ -183,7 +183,7 @@ class RoleService:
         after = before
         if "permissions" in changes:
             if role.name == RoleName.SUPER_ADMIN:
-                raise ValidationError("Le Super-administrateur a toujours toutes les permissions.")
+                raise ValidationError("Le Administrateur a toujours toutes les permissions.")
             after = self._check_grantable(changes["permissions"])
             fields["permission_overrides"] = overrides_for(fields.get("name", role.name), after)
         if fields:
@@ -193,11 +193,11 @@ class RoleService:
         return await self.get(role.id)
 
     async def reset(self, role_id: int, admin: AuthenticatedUser) -> dict[str, Any]:
-        """Rétablit les permissions par défaut d'un rôle prévu (Linguiste, Analyste).
+        """Rétablit les permissions par défaut d'un rôle prévu (Linguiste, Collaborateur).
 
         Args:
             role_id: identifiant du rôle.
-            admin: super-administrateur authentifié.
+            admin: administrateur authentifié.
 
         Returns:
             Le rôle rétabli, mis en forme.
@@ -221,7 +221,7 @@ class RoleService:
 
         Args:
             role_id: identifiant du rôle.
-            admin: super-administrateur authentifié.
+            admin: administrateur authentifié.
 
         Raises:
             NotFoundError: rôle inconnu.
@@ -230,7 +230,7 @@ class RoleService:
         """
         role = await self.repo.get_or_404(role_id)
         if is_system_role(role.name):
-            raise ValidationError("Les rôles Super-administrateur, Linguiste et Analyste ne se suppriment pas.")
+            raise ValidationError("Les rôles Administrateur, Linguiste et Collaborateur ne se suppriment pas.")
         users = (await self.repo.users_count_by_role()).get(role.id, 0)
         if users:
             raise ConflictError(
@@ -282,7 +282,7 @@ class RoleService:
 
     @staticmethod
     def _check_grantable(permissions: list[str]) -> set[str]:
-        """Refuse les permissions réservées au Super-administrateur.
+        """Refuse les permissions réservées au Administrateur.
 
         Args:
             permissions: permissions voulues (codes déjà validés par le schéma).
@@ -296,7 +296,7 @@ class RoleService:
         reserved = sorted(set(permissions) & RESERVED_PERMISSIONS)
         if reserved:
             raise ValidationError(
-                "Cette permission est réservée au Super-administrateur.",
+                "Cette permission est réservée au Administrateur.",
                 details={"fields": {"permissions": f"Réservée : {', '.join(reserved)}."}},
             )
         return set(permissions)

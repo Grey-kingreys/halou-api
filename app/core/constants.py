@@ -12,11 +12,11 @@ from enum import StrEnum
 # Rôles du back-office
 # ---------------------------------------------------------------------------
 class RoleName(StrEnum):
-    """Rôles du back-office (les contributeurs de l'application n'ont pas de compte)."""
+    """Rôles de la plateforme web (WEB-01, API-13). Les contributeurs n'ont pas de compte ici."""
 
-    SUPER_ADMIN = "Super-administrateur"
+    SUPER_ADMIN = "Administrateur"
     LINGUIST = "Linguiste"
-    ANALYST = "Analyste"
+    COLLABORATOR = "Collaborateur"  # labo, ONG, opérateur (WEB-07) : statistiques, écoute, export
 
 
 SYSTEM_ACTOR = "Système"

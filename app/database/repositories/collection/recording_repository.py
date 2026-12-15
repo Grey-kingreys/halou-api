@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import Select, func, select, update
 
 from app.core.constants import RecordingStatus
+from app.database.models.collection.contributor import Contributor
 from app.database.models.collection.recording import Recording, Validation
 from app.database.repositories.base import BaseRepository
 
@@ -79,6 +80,16 @@ class RecordingRepository(BaseRepository[Recording]):
             stmt = stmt.where(Recording.status != RecordingStatus.WITHDRAWN)
         stmt = stmt.group_by(column, Recording.status)
         return [(value, status, int(n), int(ms)) for value, status, n, ms in (await self.session.execute(stmt)).all()]
+
+    async def totals_by_mode(self) -> list[tuple[str, str, int, int]]:
+        """Agrégats par parcours (simple ou Challenger) de l'auteur, pour le tableau de bord (WEB-02)."""
+        stmt = (
+            select(Contributor.mode, Recording.status, func.count(), func.coalesce(func.sum(Recording.duration_ms), 0))
+            .join(Contributor, Contributor.id == Recording.contributor_id)
+            .where(Recording.status != RecordingStatus.WITHDRAWN)
+            .group_by(Contributor.mode, Recording.status)
+        )
+        return [(mode, status, int(n), int(ms)) for mode, status, n, ms in (await self.session.execute(stmt)).all()]
 
     async def export_rows(self, *, language_code: str | None, status: str) -> Sequence[Recording]:
         """Enregistrements à exporter (jamais les retirés)."""

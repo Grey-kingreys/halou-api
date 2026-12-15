@@ -44,18 +44,31 @@ genre, âge et région pour corriger les déséquilibres pendant la collecte.
 | Audio du « oui » (consentement vocal) | Preuve, adaptée aux personnes qui ne savent pas écrire |
 | Date de retrait | Le retrait supprime les voix du serveur et les exclut de tout export |
 
+### 5. Le compte Challenger (seulement si la personne le demande)
+
+| Donnée | Pourquoi |
+| --- | --- |
+| Numéro de téléphone (E.164) **ou** adresse e-mail, confirmé par un code | Retrouver ses points sur un autre téléphone, recevoir une récompense |
+| Points (en attente, confirmés, annulés) | Récompenser les voix validées et les avis justes |
+
+Le numéro n'est jamais exporté ni montré en clair (masqué dans l'API). Il est effacé au retrait du consentement.
+
 ## Ce que l'API ne collecte pas
 
-- Ni nom, ni numéro de téléphone, ni e-mail, ni pièce d'identité : le schéma d'inscription refuse tout champ inconnu.
+- Dans le parcours simple : ni nom, ni numéro, ni e-mail, ni pièce d'identité. Le schéma d'inscription refuse
+  tout champ inconnu.
 - Ni position GPS : la région est déclarée, pas mesurée.
 - Ni identifiant matériel du téléphone (IMEI) : le téléphone reçoit un jeton aléatoire dont seule l'empreinte est gardée.
 - Ni voix de mineurs en V1 : il faudrait un consentement parental, pas encore prévu.
 
 ## Export
 
-`GET /admin/exports/dataset.csv?languageCode=fuf&status=valide` (permission `dataset:export`, tracé au journal) :
-une ligne par voix avec chemin du fichier, langue, durée, format, consigne, texte, traduction, transcription,
-profil du locuteur, votes, date et SHA-256. Les voix retirées n'y figurent jamais.
+- `GET /admin/exports/huggingface.zip?languageCode=fuf` : archive « audiofolder » (audios + `metadata.csv` par
+  partie + fiche `README.md`), découpée en train / validation / test **par locuteur** (une personne n'est que
+  dans une partie), de façon stable d'un export à l'autre. `speaker_id` est pseudonyme.
+- `GET /admin/exports/dataset.csv` : manifeste CSV pour Excel.
+
+Les deux exigent la permission `dataset:export`, sont tracés au journal et n'incluent jamais les voix retirées.
 
 ## Points à trancher avec l'équipe
 

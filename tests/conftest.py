@@ -105,7 +105,7 @@ async def seeded(db: None) -> None:
         for email, name, role in (
             (ADMIN_EMAIL, "Admin Test", RoleName.SUPER_ADMIN),
             (LINGUIST_EMAIL, "Mariama Diallo", RoleName.LINGUIST),
-            (ANALYST_EMAIL, "Sekou Camara", RoleName.ANALYST),
+            (ANALYST_EMAIL, "Sekou Camara", RoleName.COLLABORATOR),
         ):
             s.add(m.User(email=email, full_name=name, hashed_password=hash_password(PASSWORD), role_id=roles[role].id))
         s.add_all(
@@ -154,7 +154,7 @@ async def _login(client: AsyncClient, email: str) -> dict[str, str]:
 
 @pytest.fixture
 async def admin_headers(client: AsyncClient, seeded: None) -> dict[str, str]:
-    """En-têtes du super-administrateur."""
+    """En-têtes du administrateur."""
     return await _login(client, ADMIN_EMAIL)
 
 

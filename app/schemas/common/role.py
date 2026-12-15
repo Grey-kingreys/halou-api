@@ -1,4 +1,4 @@
-"""Ce fichier sert à définir les schémas du gestionnaire des rôles et des permissions (super-administrateur)."""
+"""Ce fichier sert à définir les schémas du gestionnaire des rôles et des permissions (administrateur)."""
 
 from datetime import datetime
 
@@ -16,7 +16,7 @@ class PermissionOut(ORMModel):
     label: str
     description: str
     sensitive: bool = Field(description="Donne accès à des données personnelles ou à l'administration.")
-    reserved: bool = Field(description="Réservée au Super-administrateur : case non cochable pour les autres rôles.")
+    reserved: bool = Field(description="Réservée au Administrateur : case non cochable pour les autres rôles.")
 
 
 class RoleDetailOut(ORMModel):
@@ -26,7 +26,7 @@ class RoleDetailOut(ORMModel):
     name: str
     description: str | None = None
     is_system: bool = Field(description="Rôle prévu par le cahier des charges : ni renommable, ni supprimable.")
-    is_locked: bool = Field(description="Super-administrateur : toutes les permissions, non modifiables.")
+    is_locked: bool = Field(description="Administrateur : toutes les permissions, non modifiables.")
     permissions: list[str] = Field(description="Permissions effectives, triées.")
     default_permissions: list[str] = Field(description="Permissions par défaut (bouton « Rétablir »).")
     users_count: int = Field(description="Comptes ayant ce rôle, actifs ou non.")
@@ -64,7 +64,7 @@ class RoleCreate(InputModel):
 
 
 class RoleUpdate(InputModel):
-    """Modification d'un rôle : nom et description (rôle personnalisé), permissions (sauf Super-administrateur).
+    """Modification d'un rôle : nom et description (rôle personnalisé), permissions (sauf Administrateur).
 
     `permissions` est la liste complète voulue, pas un ajout : la matrice envoie toutes les cases cochées.
     """

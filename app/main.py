@@ -58,7 +58,7 @@ OPENAPI_TAGS: list[dict[str, str]] = [
     {"name": "Administration : Comptes", "description": "Comptes du back-office et rôles."},
     {
         "name": "Administration : Rôles et permissions",
-        "description": "Matrice permissions × rôles, rôles personnalisés (super-administrateur).",
+        "description": "Matrice permissions × rôles, rôles personnalisés (administrateur).",
     },
     {"name": "Administration : Journal", "description": "Journal d'audit."},
     {"name": "Santé", "description": "Sondes de vivacité et de disponibilité."},

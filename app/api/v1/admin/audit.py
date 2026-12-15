@@ -1,4 +1,4 @@
-"""Ce fichier sert à consulter le journal d'audit (super-administrateur)."""
+"""Ce fichier sert à consulter le journal d'audit (administrateur)."""
 
 from datetime import datetime
 from typing import Annotated
@@ -32,7 +32,7 @@ async def list_audit_logs(
     \f
 
     Args:
-        admin: super-administrateur authentifié.
+        admin: administrateur authentifié.
         session: session de base de données de la requête.
         page: pagination.
         actor: filtre sur l'auteur.

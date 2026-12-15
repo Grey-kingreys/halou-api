@@ -3,10 +3,14 @@
 API de collecte de voix en **Pular, Soussou et Malinké**, conçue pour des personnes qui ne savent ni lire ni
 écrire, sur des téléphones simples et un réseau intermittent.
 
-- **Application (sans compte)** : paquet vocal hors connexion, inscription par icônes, consentement vocal,
-  consignes à écouter, envoi des voix, écoutes de validation « oui / non », synchronisation, droit de retrait.
-- **Back-office** : langues et guides vocaux, consignes (audio + image), contrôle et transcription des voix,
-  tableau de bord (heures par langue, équilibre âge / genre / région), export du jeu de données, comptes, rôles, journal.
+- **PWA, parcours simple (sans compte)** : identité anonyme créée hors connexion, consentement vocal, lots de
+  missions réservés 48 h, envoi des voix sans doublon, écoutes « pouce en haut / en bas », droit de retrait.
+- **PWA, mode Challenger** : compte par téléphone ou e-mail (code, SMS simulé en démo), rattachement des
+  contributions, points confirmés à la validation, série de jours.
+- **Plateforme web** : missions (image + consigne audio par langue + quota), contrôle et transcription des voix,
+  statistiques (heures par langue, région, genre, âge, parcours), export Hugging Face, comptes, rôles, journal.
+
+État de chaque fonctionnalité du cahier des charges : [docs/cahier-des-charges.md](docs/cahier-des-charges.md).
 
 Stack : FastAPI · SQLAlchemy 2 async · PostgreSQL 16 · Redis 7 · Alembic · Docker · Nginx. Même architecture que
 `guinee-ia-back` : routes minces → services (règles métier) → repositories (SQL).
@@ -18,7 +22,7 @@ copy .env.example .env
 docker compose -f compose.dev.yml up -d          # PostgreSQL + Redis
 uv sync
 uv run python scripts/init_db.py                  # migrations, rôles, 3 langues, super-admin
-uv run python scripts/seed_demo.py                # 5 consignes publiées par langue (audio = bip de démo)
+uv run python scripts/seed_demo.py                # 10 missions publiées dans les 3 langues (bip + aplats)
 uv run uvicorn app.main:app --reload
 ```
 
@@ -53,7 +57,8 @@ Sauvegarder **ensemble** la base et le volume `recordings` (les voix).
 | Document | Contenu |
 | --- | --- |
 | [docs/architecture.md](docs/architecture.md) | Couches, modèle de données, sécurité, Redis |
-| [docs/integration-application.md](docs/integration-application.md) | Parcours de l'application et protocole hors connexion (pour le front) |
+| [docs/cahier-des-charges.md](docs/cahier-des-charges.md) | État de chaque fonctionnalité (SIM, CHA, MOB, WEB, API) et écarts assumés |
+| [docs/integration-application.md](docs/integration-application.md) | Parcours de la PWA, protocole hors connexion, mode Challenger (pour le front) |
 | [docs/donnees-collectees.md](docs/donnees-collectees.md) | Quelles données on collecte, pourquoi, et ce qu'on ne collecte pas |
 
 ## Structure

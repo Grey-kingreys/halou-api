@@ -68,7 +68,7 @@ class MeOut(UserOut):
 
 
 class UserCreate(InputModel):
-    """Création d'un compte par un super-administrateur."""
+    """Création d'un compte par un administrateur."""
 
     email: EmailStr
     full_name: str = Field(min_length=2, max_length=150)

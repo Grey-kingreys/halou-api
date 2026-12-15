@@ -1,4 +1,4 @@
-"""Ce fichier sert à exposer le gestionnaire des rôles et des permissions (super-administrateur).
+"""Ce fichier sert à exposer le gestionnaire des rôles et des permissions (administrateur).
 
 Écran attendu côté front : une matrice permissions × rôles. Les lignes viennent de `GET /admin/permissions`
 (groupées par `group`), les colonnes de `GET /admin/roles`. Enregistrer une colonne = `PATCH /admin/roles/{id}`
@@ -28,7 +28,7 @@ async def list_permissions(admin: Admin) -> list[dict[str, Any]]:
     \f
 
     Args:
-        admin: super-administrateur authentifié.
+        admin: administrateur authentifié.
 
     Returns:
         Les permissions, dans l'ordre d'affichage.
@@ -43,7 +43,7 @@ async def list_roles(admin: Admin, session: DbSession) -> list[dict[str, Any]]:
     \f
 
     Args:
-        admin: super-administrateur authentifié.
+        admin: administrateur authentifié.
         session: session de base de données de la requête.
 
     Returns:
@@ -60,7 +60,7 @@ async def create_role(payload: RoleCreate, admin: Admin, session: DbSession) -> 
 
     Args:
         payload: nom, description et permissions.
-        admin: super-administrateur authentifié.
+        admin: administrateur authentifié.
         session: session de base de données de la requête.
 
     Returns:
@@ -77,7 +77,7 @@ async def get_role(role_id: int, admin: Admin, session: DbSession) -> dict[str, 
 
     Args:
         role_id: identifiant du rôle.
-        admin: super-administrateur authentifié.
+        admin: administrateur authentifié.
         session: session de base de données de la requête.
 
     Returns:
@@ -95,7 +95,7 @@ async def update_role(role_id: int, payload: RoleUpdate, admin: Admin, session: 
     Args:
         role_id: identifiant du rôle.
         payload: champs modifiés.
-        admin: super-administrateur authentifié.
+        admin: administrateur authentifié.
         session: session de base de données de la requête.
 
     Returns:
@@ -106,13 +106,13 @@ async def update_role(role_id: int, payload: RoleUpdate, admin: Admin, session: 
 
 @router.post("/roles/{role_id}/reset", response_model=RoleDetailOut, responses=error_responses(404, 422))
 async def reset_role(role_id: int, admin: Admin, session: DbSession) -> dict[str, Any]:
-    """Rétablit les permissions par défaut du Linguiste ou de l'Analyste.
+    """Rétablit les permissions par défaut du Linguiste ou du Collaborateur.
 
     \f
 
     Args:
         role_id: identifiant du rôle.
-        admin: super-administrateur authentifié.
+        admin: administrateur authentifié.
         session: session de base de données de la requête.
 
     Returns:
@@ -129,7 +129,7 @@ async def delete_role(role_id: int, admin: Admin, session: DbSession) -> Respons
 
     Args:
         role_id: identifiant du rôle.
-        admin: super-administrateur authentifié.
+        admin: administrateur authentifié.
         session: session de base de données de la requête.
 
     Returns:

@@ -1,4 +1,4 @@
-"""Ce fichier sert à initialiser la base : migrations, rôles, compte super-administrateur et les trois langues.
+"""Ce fichier sert à initialiser la base : migrations, rôles, compte administrateur et les trois langues.
 
 Usage : `uv run python scripts/init_db.py` (idempotent : peut être relancé sans risque).
 Variables : ADMIN_EMAIL, ADMIN_PASSWORD (obligatoire hors développement), ADMIN_NAME.
@@ -26,7 +26,7 @@ from app.database.session import dispose_engine, session_scope
 ROLE_DESCRIPTIONS = {
     RoleName.SUPER_ADMIN: "Accès complet : langues, consignes, voix, export, comptes et journal",
     RoleName.LINGUIST: "Langues et guides vocaux, consignes, contrôle et transcription des voix",
-    RoleName.ANALYST: "Tableau de bord, écoute, contributeurs et export du jeu de données",
+    RoleName.COLLABORATOR: "Tableau de bord, écoute, contributeurs et export du jeu de données",
 }
 
 # Codes ISO 639-3 : fuf = Pular (Fouta-Djalon), sus = Soussou, emk = Malinké (maninkakan oriental)
@@ -40,7 +40,7 @@ DEV_ADMIN_PASSWORD = "ChangeMoi!2026"
 
 
 def admin_password(value: str | None) -> str:
-    """Choisit le mot de passe du super-administrateur initial.
+    """Choisit le mot de passe du administrateur initial.
 
     Args:
         value: contenu de ADMIN_PASSWORD (peut être absent).
@@ -62,7 +62,7 @@ def admin_password(value: str | None) -> str:
 
 
 async def ensure_roles_and_admin() -> None:
-    """Crée les rôles, les langues et le compte super-administrateur manquants."""
+    """Crée les rôles, les langues et le compte administrateur manquants."""
     async with session_scope() as session:
         roles = RoleRepository(session)
         for name, description in ROLE_DESCRIPTIONS.items():
@@ -84,12 +84,12 @@ async def ensure_roles_and_admin() -> None:
                 hashed_password=hash_password(password),
                 role_id=admin_role.id,
             )
-            print(f"Compte super-administrateur créé : {email}")
+            print(f"Compte administrateur créé : {email}")
     await dispose_engine()
 
 
 def main() -> None:
-    """Applique les migrations puis crée les rôles, les langues et le super-administrateur."""
+    """Applique les migrations puis crée les rôles, les langues et le administrateur."""
     command.upgrade(Config(str(Path(__file__).resolve().parents[1] / "alembic.ini")), "head")
     asyncio.run(ensure_roles_and_admin())
     print("Base de données initialisée.")

@@ -1,11 +1,11 @@
 """Ce fichier sert à définir les permissions (RBAC), leur catalogue et celles attribuées à chaque rôle.
 
-Principe : un Linguiste prépare les consignes et contrôle les enregistrements ; un Analyste lit les statistiques
+Principe : un Linguiste prépare les consignes et contrôle les enregistrements ; un Collaborateur lit les statistiques
 et exporte le jeu de données. Les voix sont des données personnelles : écouter et exporter sont des permissions
 distinctes, tracées au journal.
 
 Garde-fous du gestionnaire des permissions :
-- le rôle Super-administrateur a toujours toutes les permissions ;
+- le rôle Administrateur a toujours toutes les permissions ;
 - `users:manage` lui est réservée ;
 - seules les permissions du catalogue sont appliquées, une valeur inconnue en base est ignorée.
 """
@@ -61,13 +61,13 @@ PERMISSION_CATALOG: dict[Permission, PermissionInfo] = {
         VOICES, "Exporter le jeu de données", "Manifeste CSV, tracé au journal en Avertissement.", True
     ),
     Permission.USERS_MANAGE: PermissionInfo(
-        ADMIN, "Gérer les comptes et les rôles", "Réservée au Super-administrateur.", True
+        ADMIN, "Gérer les comptes et les rôles", "Réservée au Administrateur.", True
     ),
     Permission.AUDIT_READ: PermissionInfo(ADMIN, "Consulter le journal d'audit", "Qui a fait quoi, et d'où.", True),
 }
 
 RESERVED_PERMISSIONS: frozenset[str] = frozenset({Permission.USERS_MANAGE.value})
-"""Permissions que seul le Super-administrateur peut avoir."""
+"""Permissions que seul le Administrateur peut avoir."""
 
 ALL_PERMISSIONS: frozenset[str] = frozenset(p.value for p in Permission)
 
@@ -82,7 +82,7 @@ _LINGUIST = _BASE | {
     Permission.RECORDINGS_REVIEW,
 }
 
-_ANALYST = _BASE | {
+_COLLABORATOR = _BASE | {
     Permission.PROMPTS_READ,
     Permission.RECORDINGS_READ,
     Permission.CONTRIBUTORS_READ,
@@ -92,7 +92,7 @@ _ANALYST = _BASE | {
 ROLE_PERMISSIONS: dict[RoleName, set[Permission]] = {
     RoleName.SUPER_ADMIN: set(Permission),
     RoleName.LINGUIST: _LINGUIST,
-    RoleName.ANALYST: _ANALYST,
+    RoleName.COLLABORATOR: _COLLABORATOR,
 }
 
 
@@ -103,7 +103,7 @@ def is_system_role(name: str) -> bool:
         name: nom du rôle.
 
     Returns:
-        True pour Super-administrateur, Linguiste et Analyste ; False pour un rôle personnalisé.
+        True pour Administrateur, Linguiste et Collaborateur ; False pour un rôle personnalisé.
     """
     return name in {r.value for r in RoleName}
 
@@ -130,7 +130,7 @@ def permissions_for_role(role: RoleName | str, overrides: dict[str, bool] | None
         overrides: ajustements enregistrés sur le rôle {permission: autorisée}, ex. {"news:publish": False}.
 
     Returns:
-        L'ensemble des permissions accordées. Le Super-administrateur les a toutes, quels que soient les
+        L'ensemble des permissions accordées. Le Administrateur les a toutes, quels que soient les
         ajustements ; un rôle personnalisé n'a que celles accordées explicitement.
     """
     if str(role) == RoleName.SUPER_ADMIN:

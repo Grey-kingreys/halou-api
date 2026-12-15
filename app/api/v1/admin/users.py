@@ -1,4 +1,4 @@
-"""Ce fichier sert à exposer la gestion des comptes du back-office et des rôles (super-administrateur)."""
+"""Ce fichier sert à exposer la gestion des comptes du back-office et des rôles (administrateur)."""
 
 from typing import Annotated
 
@@ -28,7 +28,7 @@ async def list_users(admin: Admin, session: DbSession, page: Pagination) -> dict
     \f
 
     Args:
-        admin: super-administrateur authentifié.
+        admin: administrateur authentifié.
         session: session de base de données de la requête.
         page: pagination (offset, limit).
 
@@ -48,7 +48,7 @@ async def create_user(payload: UserCreate, admin: Admin, session: DbSession) -> 
 
     Args:
         payload: identité, rôle et mot de passe initial.
-        admin: super-administrateur authentifié.
+        admin: administrateur authentifié.
         session: session de base de données de la requête.
 
     Returns:
@@ -91,7 +91,7 @@ async def update_user(user_id: str, payload: UserUpdate, admin: Admin, session: 
     Args:
         user_id: identifiant du compte.
         payload: champs modifiés.
-        admin: super-administrateur authentifié.
+        admin: administrateur authentifié.
         session: session de base de données de la requête.
 
     Returns:
@@ -99,7 +99,7 @@ async def update_user(user_id: str, payload: UserUpdate, admin: Admin, session: 
 
     Raises:
         ValidationError: rôle inconnu, désactivation ou changement de rôle de son propre compte, ou retrait du
-            dernier super-administrateur actif.
+            dernier administrateur actif.
     """
     users = UserRepository(session)
     user = await users.get_or_404(user_id)
@@ -107,9 +107,7 @@ async def update_user(user_id: str, payload: UserUpdate, admin: Admin, session: 
     if user.id == admin.id and changes.get("is_active") is False:
         raise ValidationError("Vous ne pouvez pas désactiver votre propre compte.")
     if user.id == admin.id and changes.get("role") not in (None, user.role_name):
-        raise ValidationError(
-            "Vous ne pouvez pas changer votre propre rôle : demandez-le à un autre super-administrateur."
-        )
+        raise ValidationError("Vous ne pouvez pas changer votre propre rôle : demandez-le à un autre administrateur.")
     loses_admin = changes.get("is_active") is False or changes.get("role") not in (None, RoleName.SUPER_ADMIN)
     if (
         user.role_name == RoleName.SUPER_ADMIN
@@ -117,7 +115,7 @@ async def update_user(user_id: str, payload: UserUpdate, admin: Admin, session: 
         and loses_admin
         and await users.count_active_with_role(RoleName.SUPER_ADMIN) <= 1
     ):
-        raise ValidationError("Impossible : la plateforme doit garder au moins un super-administrateur actif.")
+        raise ValidationError("Impossible : la plateforme doit garder au moins un administrateur actif.")
     if role_name := changes.pop("role", None):
         role = await RoleRepository(session).get_by_name(role_name)
         if role is None:
@@ -145,7 +143,7 @@ async def list_roles(admin: Admin, session: DbSession) -> list:
     \f
 
     Args:
-        admin: super-administrateur authentifié.
+        admin: administrateur authentifié.
         session: session de base de données de la requête.
 
     Returns:
