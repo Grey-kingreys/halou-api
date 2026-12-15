@@ -22,7 +22,7 @@ export function configureApp(app: INestApplication): void {
 
 export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
   const config = new DocumentBuilder()
-    .setTitle('Halou API')
+    .setTitle('Kumakaan API')
     .setDescription(
       'Voice collection in Pular, Soussou and Malinke. Used by the Flutter mobile app (contributors) and the Next.js web platform (admins and collaborators).',
     )
