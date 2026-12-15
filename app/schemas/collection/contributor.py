@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import Field
 
-from app.core.constants import AgeRange, ConsentMethod, Gender, Region
+from app.core.constants import AgeRange, ConsentMethod, Gender, Region, SyncResult
 from app.schemas.common.base import InputModel, ORMModel
 
 
@@ -14,11 +14,23 @@ class ConsentIn(InputModel):
     accepted: bool = Field(description="Doit valoir true : sans consentement, aucune voix n'est collectée.")
     method: ConsentMethod
     version: str = Field(max_length=16, description="Version de l'explication écoutée (voir le paquet de langue).")
+    given_at: datetime | None = Field(
+        default=None, description="Heure du téléphone au moment du « oui » (le consentement est donné hors connexion)."
+    )
 
 
 class ContributorRegister(InputModel):
-    """Première ouverture de l'application. Seuls la langue et le consentement sont obligatoires."""
+    """Identité anonyme créée **sur le téléphone, sans réseau** (SIM-04), puis envoyée à la synchronisation.
 
+    Le téléphone tire lui-même `id` (UUID) et `deviceSecret` (32 octets aléatoires, encodés), les garde dans
+    IndexedDB et envoie `deviceSecret` dans l'en-tête `X-Device-Token`. Le serveur n'en garde que l'empreinte.
+    Renvoyer la même inscription ne crée rien de plus (200 `deja_recu`).
+    """
+
+    id: str = Field(pattern=r"^[0-9a-fA-F-]{36}$", description="UUID créé par le téléphone.")
+    device_secret: str = Field(
+        min_length=32, max_length=128, pattern=r"^[A-Za-z0-9_\-]+$", description="Secret aléatoire du téléphone."
+    )
     language_code: str = Field(max_length=8, examples=["fuf"])
     consent: ConsentIn
     age_range: AgeRange | None = None
@@ -68,10 +80,10 @@ class ContributorAdminOut(ContributorOut):
 
 
 class RegistrationOut(ORMModel):
-    """Réponse à l'inscription : le jeton n'est donné qu'une fois, le téléphone le garde."""
+    """Accusé de l'inscription : `accepte` (nouvelle) ou `deja_recu` (renvoi)."""
 
+    result: SyncResult
     contributor: ContributorOut
-    device_token: str = Field(description="À envoyer dans l'en-tête X-Device-Token de chaque requête.")
 
 
 class ContributorStatsOut(ORMModel):

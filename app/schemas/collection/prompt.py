@@ -1,4 +1,4 @@
-"""Ce fichier sert à définir les schémas des consignes."""
+"""Ce fichier sert à définir les schémas des missions (back-office) et des lots de missions (application)."""
 
 from datetime import datetime
 from typing import Literal
@@ -10,10 +10,12 @@ from app.schemas.common.base import InputModel, ORMModel
 
 
 ThemeCode = Literal[
+    "sante",
+    "marche",
+    "transport",
+    "agriculture",
     "salutations",
     "famille",
-    "sante",
-    "agriculture",
     "commerce",
     "nombres",
     "vie_quotidienne",
@@ -23,50 +25,74 @@ ThemeCode = Literal[
 ]
 
 
-class TaskOut(ORMModel):
-    """Consigne envoyée au téléphone : une action, une voix, éventuellement une image."""
+class MissionOut(ORMModel):
+    """Mission envoyée au téléphone, dans sa langue : une image, une consigne audio, rien à lire."""
 
     id: str
     language_code: str
     kind: PromptKind
     theme: str
-    audio_url: str | None = Field(description="Consigne dite à voix haute.")
-    image_url: str | None = None
+    image_url: str | None
+    audio_url: str = Field(description="Consigne dite dans la langue.")
+    expires_at: datetime | None = Field(default=None, description="Fin de la réservation (48 h).")
 
 
-class PromptOut(TaskOut):
-    """Consigne vue par le back-office."""
+class MissionBatchIn(InputModel):
+    """Demande d'un lot de missions (API-03)."""
 
+    language_code: str | None = Field(default=None, max_length=8, description="Par défaut, la langue du profil.")
+    size: int | None = Field(default=None, ge=1, le=20, description="10 par défaut.")
+
+
+class MissionBatchOut(ORMModel):
+    """Lot réservé : à garder sur le téléphone (images et audios en cache) pour travailler hors connexion."""
+
+    missions: list[MissionOut]
+    reserved_until: datetime | None = Field(description="La réservation la plus courte du lot.")
+
+
+class PromptAudioOut(ORMModel):
+    """Consigne d'une mission dans une langue, et ses voix reçues."""
+
+    language_code: str
+    audio_url: str
     text_native: str | None
-    text_fr: str | None
-    target_recordings: int
     recordings_count: int
+
+
+class PromptOut(ORMModel):
+    """Mission vue par le back-office."""
+
+    id: str
+    kind: PromptKind
+    theme: str
+    image_url: str | None
+    text_fr: str | None
+    quota: int = Field(description="Voix visées par langue.")
     status: ContentStatus
+    audios: list[PromptAudioOut]
     created_at: datetime
     updated_at: datetime
 
 
 class PromptCreate(InputModel):
-    """Création d'une consigne (l'audio et l'image se téléversent ensuite)."""
+    """Création d'une mission ; l'image et les consignes audio par langue se téléversent ensuite."""
 
-    language_code: str = Field(max_length=8)
     kind: PromptKind
     theme: ThemeCode
-    text_native: str | None = Field(default=None, max_length=2000)
-    text_fr: str | None = Field(default=None, max_length=2000)
-    target_recordings: int = Field(default=50, ge=1, le=100_000)
+    text_fr: str | None = Field(default=None, max_length=2000, examples=["Dites ce que vous voyez sur cette image."])
+    quota: int | None = Field(default=None, ge=1, le=100_000, description="5 par défaut (démo).")
 
 
 class PromptUpdate(InputModel):
-    """Modification partielle d'une consigne."""
+    """Modification partielle d'une mission."""
 
-    not_nullable = frozenset({"kind", "theme", "target_recordings"})
+    not_nullable = frozenset({"kind", "theme", "quota"})
 
     kind: PromptKind | None = None
     theme: ThemeCode | None = None
-    text_native: str | None = Field(default=None, max_length=2000)
     text_fr: str | None = Field(default=None, max_length=2000)
-    target_recordings: int | None = Field(default=None, ge=1, le=100_000)
+    quota: int | None = Field(default=None, ge=1, le=100_000)
 
 
 class StatusChange(InputModel):

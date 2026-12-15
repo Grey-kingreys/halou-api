@@ -12,31 +12,33 @@ from tests.conftest import make_wav
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 
 
-async def test_prompt_cannot_be_published_without_voice(client: AsyncClient, linguist_headers: dict) -> None:
+async def test_mission_is_multilingual_and_needs_voice_and_image(client: AsyncClient, linguist_headers: dict) -> None:
     created = await client.post(
         "/api/v1/admin/prompts",
         headers=linguist_headers,
-        json={"languageCode": "sus", "kind": "decrire_image", "theme": "commerce", "textFr": "Que vois-tu au marché ?"},
+        json={"kind": "decrire_image", "theme": "marche", "textFr": "Dites ce que vous voyez."},
     )
-    assert created.status_code == 201 and created.json()["status"] == "Brouillon"
+    assert created.status_code == 201 and created.json()["status"] == "Brouillon" and created.json()["quota"] == 5
     prompt_id = created.json()["id"]
-    refused = await client.post(
-        f"/api/v1/admin/prompts/{prompt_id}/status", headers=linguist_headers, json={"status": "Publié"}
-    )
+    url = f"/api/v1/admin/prompts/{prompt_id}"
+    refused = await client.post(f"{url}/status", headers=linguist_headers, json={"status": "Publié"})
     assert refused.status_code == 422
-    assert set(refused.json()["error"]["details"]["missing"]) == {"audioUrl", "imageUrl"}
+    assert set(refused.json()["error"]["details"]["missing"]) == {"audios", "imageUrl"}
     files = {"file": ("consigne.wav", make_wav(), "audio/wav")}
-    assert (
-        await client.put(f"/api/v1/admin/prompts/{prompt_id}/audio", headers=linguist_headers, files=files)
-    ).status_code == 200
+    for language in ("sus", "emk"):
+        response = await client.put(f"{url}/audios/{language}", headers=linguist_headers, files=files)
+        assert response.status_code == 200
+    assert (await client.put(f"{url}/audios/xxx", headers=linguist_headers, files=files)).status_code == 404
     image = {"file": ("marche.png", PNG, "image/png")}
-    assert (
-        await client.put(f"/api/v1/admin/prompts/{prompt_id}/image", headers=linguist_headers, files=image)
-    ).status_code == 200
-    published = await client.post(
-        f"/api/v1/admin/prompts/{prompt_id}/status", headers=linguist_headers, json={"status": "Publié"}
-    )
-    assert published.status_code == 200 and published.json()["audioUrl"].startswith("/media/prompts/sus/")
+    assert (await client.put(f"{url}/image", headers=linguist_headers, files=image)).status_code == 200
+    published = await client.post(f"{url}/status", headers=linguist_headers, json={"status": "Publié"})
+    body = published.json()
+    assert published.status_code == 200 and [a["languageCode"] for a in body["audios"]] == ["emk", "sus"]
+    assert body["imageUrl"].startswith("/media/missions/")
+    listed = (await client.get("/api/v1/admin/prompts?languageCode=emk", headers=linguist_headers)).json()
+    assert [p["id"] for p in listed["items"]] == [prompt_id]
+    removed = await client.delete(f"{url}/audios/emk", headers=linguist_headers)
+    assert removed.status_code == 200 and [a["languageCode"] for a in removed.json()["audios"]] == ["sus"]
 
 
 async def test_voice_guide_upload_fills_pack(client: AsyncClient, linguist_headers: dict) -> None:

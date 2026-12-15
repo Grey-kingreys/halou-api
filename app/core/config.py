@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     LOGIN_LOCK_MINUTES: int = 15
     LOGIN_FAILURE_WINDOW_MINUTES: int = 15  # au-delà, les échecs précédents sont oubliés
     RATE_LIMIT_PER_MINUTE: int = 120
-    DEVICE_REGISTRATION_LIMIT_PER_HOUR: int = 10  # par adresse IP (un cybercafé, une école : plusieurs téléphones)
+    DEVICE_REGISTRATION_LIMIT_PER_HOUR: int = 30  # par adresse IP (un cybercafé, une école : plusieurs téléphones)
 
     # --- PostgreSQL --------------------------------------------------------
     POSTGRES_HOST: str = "localhost"
@@ -62,8 +62,11 @@ class Settings(BaseSettings):
     AUDIO_MAX_DURATION_MS: int = 120_000
 
     # --- Collecte -----------------------------------------------------------
-    VALIDATION_VOTES_REQUIRED: int = 2  # « oui » (ou « non ») concordants pour valider (ou rejeter)
-    TASKS_BATCH_MAX: int = 50  # consignes téléchargées d'un coup pour travailler hors connexion
+    VALIDATION_VOTES_REQUIRED: int = 2  # API-08 : « oui » (ou « non ») concordants pour valider (ou rejeter)
+    TASKS_BATCH_MAX: int = 50  # voix à écouter téléchargées d'un coup
+    MISSION_DEFAULT_QUOTA: int = 5  # API-01 : voix visées par mission et par langue (5 en démo)
+    MISSION_BATCH_SIZE: int = 10  # API-03 : missions réservées d'un coup
+    MISSION_RESERVATION_HOURS: int = 48  # API-03 : durée de la réservation
     CONSENT_VERSION: str = "2026-12"
 
     # --- Observabilité -----------------------------------------------------

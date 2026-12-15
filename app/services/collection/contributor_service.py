@@ -1,13 +1,15 @@
 """Ce fichier sert à inscrire les contributeurs (sans compte), gérer leur profil et leur droit de retrait."""
 
 import hashlib
+import hmac
 import secrets
+from datetime import UTC, datetime
 
 from fastapi import UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.constants import RecordingStatus
-from app.core.exceptions import AuthenticationError, ValidationError
+from app.core.constants import RecordingStatus, SyncResult
+from app.core.exceptions import AuthenticationError, ConflictError, ValidationError
 from app.core.storage import delete_recording_file, save_recording
 from app.database.base import as_utc, utcnow
 from app.database.models.collection.contributor import Contributor
@@ -15,6 +17,9 @@ from app.database.repositories.collection.contributor_repository import Contribu
 from app.database.repositories.collection.recording_repository import RecordingRepository, ValidationRepository
 from app.schemas.collection.contributor import ContributorRegister, ContributorUpdate
 from app.services.collection.language_service import LanguageService
+
+
+CONSENT_EPOCH = datetime(2026, 12, 1, tzinfo=UTC)  # aucune version de l'application n'existait avant
 
 
 def hash_device_token(token: str) -> str:
@@ -37,25 +42,45 @@ class ContributorService:
         self.session = session
         self.contributors = ContributorRepository(session)
 
-    async def register(self, payload: ContributorRegister) -> tuple[Contributor, str]:
-        """Inscrit un téléphone. Sans consentement explicite, rien n'est créé."""
+    async def register(self, payload: ContributorRegister) -> tuple[Contributor, SyncResult]:
+        """Enregistre l'identité créée hors connexion par le téléphone (SIM-04, API-07). Idempotent.
+
+        Sans consentement explicite, rien n'est créé. La date du consentement est celle du téléphone (bornée :
+        jamais dans le futur, jamais avant la sortie de l'application).
+
+        Raises:
+            ConflictError: identifiant déjà pris avec un autre secret.
+            ValidationError: consentement absent.
+        """
+        contributor_id = payload.id.lower()
+        token_hash = hash_device_token(payload.device_secret)
+        existing = await self.contributors.get(contributor_id)
+        if existing is not None:
+            if not hmac.compare_digest(existing.token_hash or "", token_hash):
+                raise ConflictError("Cet identifiant est déjà utilisé.", details={"id": contributor_id})
+            return existing, SyncResult.ALREADY_RECEIVED
         if not payload.consent.accepted:
             raise ValidationError(
                 "Le consentement est nécessaire pour participer.", details={"field": "consent.accepted"}
             )
         await LanguageService(self.session).get_active(payload.language_code)
-        token = secrets.token_urlsafe(32)
+        if await self.contributors.get_by_token_hash(token_hash) is not None:
+            raise ConflictError("Ce secret d'appareil est déjà utilisé.")
         now = utcnow()
-        data = payload.model_dump(exclude={"consent"})
+        given_at = as_utc(payload.consent.given_at) or now
+        if not CONSENT_EPOCH <= given_at <= now:
+            given_at = now  # horloge du téléphone déréglée
+        data = payload.model_dump(exclude={"id", "device_secret", "consent"})
         contributor = await self.contributors.create(
             **data,
-            token_hash=hash_device_token(token),
+            id=contributor_id,
+            token_hash=token_hash,
             consent_method=payload.consent.method,
             consent_version=payload.consent.version,
-            consent_given_at=now,
+            consent_given_at=given_at,
             last_seen_at=now,
         )
-        return contributor, token
+        return contributor, SyncResult.ACCEPTED
 
     async def resolve(self, token: str | None) -> Contributor:
         """Retrouve le contributeur d'un jeton d'appareil."""

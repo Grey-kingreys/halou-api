@@ -21,6 +21,7 @@ from app.core.storage import delete_recording_file, recording_file, save_recordi
 from app.database.base import as_utc, utcnow
 from app.database.models.collection.contributor import Contributor
 from app.database.models.collection.recording import Recording
+from app.database.repositories.collection.assignment_repository import AssignmentRepository
 from app.database.repositories.collection.prompt_repository import PromptRepository
 from app.database.repositories.collection.recording_repository import RecordingRepository, ValidationRepository
 from app.observability.metrics import RECORDINGS_TOTAL, VALIDATIONS_TOTAL
@@ -60,6 +61,8 @@ class RecordingService:
         recorded_at: datetime,
         checksum_sha256: str | None,
         upload: UploadFile,
+        level_dbfs: float | None = None,
+        attempts: int = 1,
     ) -> tuple[Recording, SyncResult]:
         """Reçoit une voix. Idempotent : un renvoi du même identifiant renvoie l'accusé déjà donné.
 
@@ -78,14 +81,13 @@ class RecordingService:
             RECORDINGS_TOTAL.labels(existing.language_code, SyncResult.ALREADY_RECEIVED).inc()
             return existing, SyncResult.ALREADY_RECEIVED
 
-        prompt = None
-        if prompt_id:
-            prompt = await PromptRepository(self.session).get(prompt_id)
-            if prompt is None:
-                raise ValidationError("Consigne inconnue.", details={"field": "promptId"})
-            language_code = prompt.language_code
         language_code = language_code or contributor.language_code
         await LanguageService(self.session).get_active(language_code)
+        prompt_audio = None
+        if prompt_id:
+            prompt_audio = await PromptRepository(self.session).get_audio(prompt_id, language_code)
+            if prompt_audio is None:
+                raise ValidationError("Mission inconnue dans cette langue.", details={"field": "promptId"})
         if not settings.AUDIO_MIN_DURATION_MS <= duration_ms <= settings.AUDIO_MAX_DURATION_MS:
             raise ValidationError(
                 f"Durée hors limites ({settings.AUDIO_MIN_DURATION_MS / 1000:g} s à "
@@ -108,13 +110,15 @@ class RecordingService:
                 recording = await self.recordings.create(
                     id=recording_id,
                     contributor_id=contributor.id,
-                    prompt_id=prompt.id if prompt else None,
+                    prompt_id=prompt_audio.prompt_id if prompt_audio else None,
                     language_code=language_code,
                     audio_path=stored.relative_path,
                     mime_type=stored.mime_type,
                     size_bytes=stored.size_bytes,
                     duration_ms=duration_ms,
                     checksum_sha256=stored.sha256,
+                    level_dbfs=level_dbfs,
+                    attempts=attempts,
                     recorded_at=recorded_at,
                     received_at=now,
                     speaker_age_range=contributor.age_range,
@@ -127,8 +131,15 @@ class RecordingService:
             if existing is None or existing.contributor_id != contributor.id:
                 raise
             return existing, SyncResult.ALREADY_RECEIVED
-        if prompt is not None:
-            prompt.recordings_count += 1
+        if prompt_audio is not None:
+            prompt_audio.recordings_count += 1
+            await AssignmentRepository(self.session).complete(
+                prompt_id=prompt_audio.prompt_id,
+                language_code=language_code,
+                contributor_id=contributor.id,
+                recording_id=recording_id,
+                now=now,
+            )
         contributor.last_seen_at = now
         RECORDINGS_TOTAL.labels(language_code, SyncResult.ACCEPTED).inc()
         return recording, SyncResult.ACCEPTED

@@ -5,7 +5,6 @@ from datetime import datetime
 from pydantic import Field
 
 from app.core.constants import RecordingStatus, RejectionReason, SyncResult, Vote
-from app.schemas.collection.prompt import TaskOut
 from app.schemas.common.base import InputModel, ORMModel
 
 
@@ -25,7 +24,9 @@ class ValidationTaskOut(ORMModel):
     language_code: str
     duration_ms: int
     audio_url: str = Field(description="À télécharger avec l'en-tête X-Device-Token.")
-    prompt: TaskOut | None
+    prompt_id: str | None
+    image_url: str | None = Field(description="Image de la mission, pour juger une description.")
+    prompt_audio_url: str | None = Field(description="Consigne de la mission dans la langue.")
 
 
 class ValidationIn(InputModel):
@@ -84,6 +85,8 @@ class RecordingAdminOut(ORMModel):
     duration_ms: int
     recorded_at: datetime
     received_at: datetime
+    level_dbfs: float | None
+    attempts: int
     speaker_age_range: str | None
     speaker_gender: str | None
     speaker_region: str | None

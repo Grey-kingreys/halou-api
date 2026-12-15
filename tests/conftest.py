@@ -6,7 +6,9 @@ Par défaut les tests tournent sur SQLite (aucun service requis). Pour PostgreSQ
 
 import io
 import os
+import secrets
 import tempfile
+import uuid
 import wave
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -115,18 +117,20 @@ async def seeded(db: None) -> None:
         )
         await s.flush()
         for index in range(3):
-            s.add(
-                m.Prompt(
-                    id=f"00000000-0000-4000-8000-00000000000{index}",
-                    language_code="fuf",
-                    kind=PromptKind.REPEAT,
-                    theme="salutations",
-                    audio_url=f"/media/prompts/fuf/consigne-{index}.ogg",
-                    text_fr=f"Phrase {index}",
-                    status=ContentStatus.PUBLISHED,
-                )
+            mission = m.Prompt(
+                id=f"00000000-0000-4000-8000-00000000000{index}",
+                kind=PromptKind.REPEAT,
+                theme="sante",
+                text_fr=f"Phrase {index}",
+                quota=5,
+                status=ContentStatus.PUBLISHED,
             )
-        s.add(m.Prompt(language_code="fuf", kind=PromptKind.ANSWER, theme="famille", status=ContentStatus.DRAFT))
+            s.add(mission)
+            await s.flush()
+            s.add(
+                m.PromptAudio(prompt_id=mission.id, language_code="fuf", audio_url=f"/media/missions/fuf/{index}.ogg")
+            )
+        s.add(m.Prompt(kind=PromptKind.ANSWER, theme="famille", status=ContentStatus.DRAFT))
 
 
 @pytest.fixture
@@ -179,11 +183,17 @@ def make_wav(seconds: float = 1.5) -> bytes:
 
 
 async def register_device(client: AsyncClient, language: str = "fuf", **profile: str) -> dict[str, str]:
-    """Inscrit un téléphone et renvoie l'en-tête X-Device-Token."""
-    payload = {"languageCode": language, "consent": {"accepted": True, "method": "bouton", "version": "2026-12"}}
+    """Crée une identité « hors connexion » (UUID + secret tirés par le téléphone), la synchronise, renvoie l'en-tête."""
+    secret = secrets.token_urlsafe(32)
+    payload = {
+        "id": str(uuid.uuid4()),
+        "deviceSecret": secret,
+        "languageCode": language,
+        "consent": {"accepted": True, "method": "bouton", "version": "2026-12"},
+    }
     response = await client.post("/api/v1/contributors", json=payload | profile)
     assert response.status_code == 201, response.text
-    return {"X-Device-Token": response.json()["deviceToken"]}
+    return {"X-Device-Token": secret}
 
 
 @pytest.fixture

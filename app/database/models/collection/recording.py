@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.constants import RecordingStatus
@@ -28,6 +28,8 @@ class Recording(TimestampMixin, Base):
     size_bytes: Mapped[int] = mapped_column(Integer)
     duration_ms: Mapped[int] = mapped_column(Integer)
     checksum_sha256: Mapped[str] = mapped_column(String(64))
+    level_dbfs: Mapped[float | None] = mapped_column(Float)  # niveau sonore mesuré par le téléphone (MOB-02)
+    attempts: Mapped[int] = mapped_column(Integer, default=1)  # essais avant de garder (SIM-07)
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # heure du téléphone
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     speaker_age_range: Mapped[str | None] = mapped_column(String(16))

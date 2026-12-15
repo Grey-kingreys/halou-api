@@ -48,11 +48,11 @@ jamais de doublon : `POST /recordings` répond 200 `deja_recu`, `POST /validatio
 OPENAPI_TAGS: list[dict[str, str]] = [
     {"name": "Application : Langues", "description": "Langues, listes de choix, paquet vocal hors connexion."},
     {"name": "Application : Contributeur", "description": "Inscription sans compte, profil, consentement, retrait."},
-    {"name": "Application : Collecte", "description": "Consignes, envoi des voix, écoutes, synchronisation."},
+    {"name": "Application : Collecte", "description": "Lots de missions, envoi des voix, écoutes, synchronisation."},
     {"name": "Authentification", "description": "Connexion au back-office, jetons, profil, mot de passe."},
     {"name": "Administration : Tableau de bord", "description": "Avancement de la collecte, export du jeu de données."},
     {"name": "Administration : Langues", "description": "Langues et guides vocaux."},
-    {"name": "Administration : Consignes", "description": "Rédaction, audio, image, publication."},
+    {"name": "Administration : Missions", "description": "Image, consigne audio par langue, quota, publication."},
     {"name": "Administration : Voix", "description": "Écoute, contrôle et transcription ; contributeurs."},
     {"name": "Administration : Comptes", "description": "Comptes du back-office et rôles."},
     {

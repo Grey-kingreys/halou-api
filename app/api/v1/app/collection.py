@@ -9,7 +9,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from app.api.dependencies import CurrentContributor, DbSession
 from app.core.constants import SyncResult
 from app.core.exceptions import error_responses
-from app.schemas.collection.prompt import TaskOut
+from app.database.models.collection.recording import Recording
+from app.schemas.collection.prompt import MissionBatchIn, MissionBatchOut
 from app.schemas.collection.recording import (
     RecordingReceipt,
     SyncBatchResult,
@@ -25,18 +26,18 @@ from app.services.collection.recording_service import RecordingService
 router = APIRouter(tags=["Application : Collecte"], responses=error_responses(401))
 
 
-@router.get("/tasks", response_model=list[TaskOut])
-async def list_tasks(
-    contributor: CurrentContributor,
-    session: DbSession,
-    language_code: str | None = Query(None, alias="languageCode", description="Par défaut, la langue du profil."),
-    limit: int = Query(20, ge=1, le=50),
-) -> list:
-    """Prochaines consignes à enregistrer (à garder sur le téléphone pour travailler hors connexion).
+@router.post("/missions/batch", response_model=MissionBatchOut)
+async def reserve_missions(payload: MissionBatchIn, contributor: CurrentContributor, session: DbSession) -> dict:
+    """Réserve un lot de missions (10 par défaut) pendant 48 heures (MOB-01, API-01 à API-04).
 
-    Jamais une consigne déjà enregistrée par cette personne ; les moins fournies d'abord.
+    À appeler dès qu'il y a du réseau, puis à garder sur le téléphone avec les images et les audios en cache.
+    Redemander le lot renvoie d'abord les missions encore réservées : un téléphone qui a perdu sa réponse
+    retrouve le même lot. Jamais deux fois la même mission ; une mission pleine sort du circuit ; les missions,
+    genres et régions les moins couverts passent en premier.
     """
-    return list(await PromptService(session).tasks_for(contributor, language_code, limit))
+    missions = await PromptService(session).reserve_batch(contributor, payload.language_code, payload.size)
+    until = min((m["expires_at"] for m in missions), default=None)
+    return {"missions": missions, "reserved_until": until}
 
 
 @router.post(
@@ -59,6 +60,10 @@ async def upload_recording(
         str | None,
         Form(alias="checksumSha256", description="Empreinte calculée par le téléphone (contrôle d'intégrité)."),
     ] = None,
+    level_dbfs: Annotated[
+        float | None, Form(alias="levelDbfs", ge=-120, le=0, description="Niveau sonore mesuré sur place (MOB-02).")
+    ] = None,
+    attempts: Annotated[int, Form(ge=1, le=50, description="Essais avant de garder (SIM-07).")] = 1,
 ) -> JSONResponse:
     """Envoie une voix (multipart). Renvoyer le même `id` est sans risque : 200 « deja_recu », pas de doublon."""
     recording, result = await RecordingService(session).receive(
@@ -70,6 +75,8 @@ async def upload_recording(
         recorded_at=recorded_at,
         checksum_sha256=checksum_sha256,
         upload=file,
+        level_dbfs=level_dbfs,
+        attempts=attempts,
     )
     body = RecordingReceipt.model_validate(
         {"id": recording.id, "result": result, "status": recording.status, "received_at": recording.received_at}
@@ -99,7 +106,9 @@ async def list_validation_tasks(
             "language_code": r.language_code,
             "duration_ms": r.duration_ms,
             "audio_url": f"/api/v1/recordings/{r.id}/audio",
-            "prompt": r.prompt,
+            "prompt_id": r.prompt_id,
+            "image_url": r.prompt.image_url if r.prompt else None,
+            "prompt_audio_url": _prompt_audio_url(r),
         }
         for r in recordings
     ]
@@ -120,3 +129,8 @@ async def get_recording_audio(recording_id: str, contributor: CurrentContributor
 async def submit_validations(payload: ValidationBatch, contributor: CurrentContributor, session: DbSession) -> dict:
     """Envoie un ou plusieurs avis (jusqu'à 100, créés hors connexion). Chaque avis a son propre résultat."""
     return {"items": await RecordingService(session).vote_batch(contributor, payload.items)}
+
+
+def _prompt_audio_url(recording: Recording) -> str | None:
+    audio = recording.prompt.audio_for(recording.language_code) if recording.prompt else None
+    return audio.audio_url if audio else None

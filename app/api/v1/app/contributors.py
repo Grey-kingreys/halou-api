@@ -3,10 +3,11 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, UploadFile, status
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 
 from app.api.dependencies import CurrentContributor, DbSession
 from app.core.config import settings
+from app.core.constants import SyncResult
 from app.core.exceptions import error_responses
 from app.core.rate_limiting import rate_limit
 from app.schemas.collection.contributor import (
@@ -33,17 +34,20 @@ def _out(contributor) -> dict:
     "/contributors",
     response_model=RegistrationOut,
     status_code=status.HTTP_201_CREATED,
-    responses=error_responses(404),
+    responses={200: {"model": RegistrationOut, "description": "Déjà reçue (renvoi)."}} | error_responses(404, 409),
     dependencies=[Depends(rate_limit(settings.DEVICE_REGISTRATION_LIMIT_PER_HOUR, "inscription", 3600))],
 )
-async def register(payload: ContributorRegister, session: DbSession) -> dict:
-    """Première ouverture : langue + consentement (vocal ou bouton vert), le reste est facultatif.
+async def register(payload: ContributorRegister, session: DbSession) -> JSONResponse:
+    """Synchronise l'identité anonyme créée sur le téléphone, sans réseau (SIM-04, API-07).
 
-    Aucun nom, téléphone ni e-mail. Le jeton renvoyé n'est donné qu'une fois : le téléphone le garde et
-    l'envoie dans `X-Device-Token`.
+    Seuls la langue et le consentement (vert ou « oui » dit) sont obligatoires ; âge, genre et région se
+    choisissent par pictogrammes et peuvent être passés. Aucun nom, numéro ni e-mail.
+    À envoyer **avant** les voix et les votes de la file.
     """
-    contributor, token = await ContributorService(session).register(payload)
-    return {"contributor": _out(contributor), "device_token": token}
+    contributor, result = await ContributorService(session).register(payload)
+    body = RegistrationOut.model_validate({"result": result, "contributor": _out(contributor)})
+    code = status.HTTP_201_CREATED if result == SyncResult.ACCEPTED else status.HTTP_200_OK
+    return JSONResponse(status_code=code, content=body.model_dump(mode="json", by_alias=True))
 
 
 @router.get("/me", response_model=ContributorOut, responses=Authenticated)

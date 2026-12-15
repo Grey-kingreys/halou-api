@@ -109,7 +109,7 @@ class DashboardService:
                     r.mime_type,
                     r.prompt.kind if r.prompt else "",
                     r.prompt.theme if r.prompt else "",
-                    r.prompt.text_native if r.prompt else "",
+                    _native_text(r),
                     r.prompt.text_fr if r.prompt else "",
                     r.transcription,
                     r.speaker_age_range,
@@ -124,3 +124,8 @@ class DashboardService:
                 for r in rows
             ),
         )
+
+
+def _native_text(recording: Recording) -> str:
+    audio = recording.prompt.audio_for(recording.language_code) if recording.prompt else None
+    return (audio.text_native or "") if audio else ""

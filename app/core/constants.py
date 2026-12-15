@@ -62,11 +62,13 @@ PROMPT_KIND_LABELS: dict[PromptKind, str] = {
 }
 
 THEMES: dict[str, str] = {
+    "sante": "Santé",
+    "marche": "Marché",
+    "transport": "Transport",
+    "agriculture": "Agriculture et élevage",
     "salutations": "Salutations",
     "famille": "Famille",
-    "sante": "Santé",
-    "agriculture": "Agriculture et élevage",
-    "commerce": "Commerce et marché",
+    "commerce": "Commerce",
     "nombres": "Nombres et argent",
     "vie_quotidienne": "Vie quotidienne",
     "education": "École et apprentissage",
