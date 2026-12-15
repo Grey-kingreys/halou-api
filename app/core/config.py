@@ -67,6 +67,16 @@ class Settings(BaseSettings):
     MISSION_DEFAULT_QUOTA: int = 5  # API-01 : voix visées par mission et par langue (5 en démo)
     MISSION_BATCH_SIZE: int = 10  # API-03 : missions réservées d'un coup
     MISSION_RESERVATION_HOURS: int = 48  # API-03 : durée de la réservation
+
+    # --- Mode Challenger -----------------------------------------------------
+    POINTS_RECORDING: int = 10  # CHA-05 : voix validée
+    POINTS_VALIDATION: int = 2  # CHA-05 : avis qui va dans le sens de la décision
+    STREAK_BONUS_PER_DAY: int = 2  # CHA-06 : 2e jour +2, 3e jour +4… plafonné
+    STREAK_BONUS_MAX: int = 10
+    CODE_TTL_MINUTES: int = 10
+    CODE_MAX_ATTEMPTS: int = 5
+    CODE_SENDS_PER_HOUR: int = 5  # par téléphone et par destinataire
+    SMS_PROVIDER: Literal["simulation"] = "simulation"  # démo : le code est journalisé et renvoyé hors production
     CONSENT_VERSION: str = "2026-12"
 
     # --- Observabilité -----------------------------------------------------

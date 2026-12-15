@@ -15,6 +15,7 @@ from app.database.base import as_utc, utcnow
 from app.database.models.collection.contributor import Contributor
 from app.database.repositories.collection.contributor_repository import ContributorRepository
 from app.database.repositories.collection.recording_repository import RecordingRepository, ValidationRepository
+from app.database.repositories.collection.reward_repository import RewardRepository
 from app.schemas.collection.contributor import ContributorRegister, ContributorUpdate
 from app.services.collection.language_service import LanguageService
 
@@ -87,7 +88,10 @@ class ContributorService:
         if not token:
             raise AuthenticationError("Jeton d'appareil manquant (en-tête X-Device-Token).")
         contributor = await self.contributors.get_by_token_hash(hash_device_token(token))
-        if contributor is None:
+        if contributor is not None and contributor.merged_into_id:
+            # Téléphone rattaché à un compte Challenger (API-10) : il agit au nom du compte
+            contributor = await self.contributors.get(contributor.merged_into_id)
+        if contributor is None or not contributor.is_active:
             raise AuthenticationError("Jeton d'appareil inconnu ou révoqué.")
         return contributor
 
@@ -112,7 +116,11 @@ class ContributorService:
         Returns:
             Le nombre d'enregistrements retirés.
         """
+        recording_ids = await RecordingRepository(self.session).ids_of(contributor.id)
         paths = await RecordingRepository(self.session).withdraw_all(contributor.id)
+        await RewardRepository(self.session).cancel_for(
+            contributor_id=contributor.id, recording_ids=recording_ids, now=utcnow()
+        )
         for path in [*paths, contributor.consent_audio_path]:
             delete_recording_file(path)
         await self.contributors.update(
@@ -124,6 +132,8 @@ class ContributorService:
             gender=None,
             region=None,
             dialect=None,
+            phone=None,
+            email=None,
             consent_audio_path=None,
         )
         return len(paths)

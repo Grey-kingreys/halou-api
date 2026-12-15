@@ -187,6 +187,47 @@ class SyncResult(StrEnum):
 
 
 # ---------------------------------------------------------------------------
+# Mode Challenger et points
+# ---------------------------------------------------------------------------
+class ContributorMode(StrEnum):
+    """Parcours du contributeur (cahier des charges §2)."""
+
+    SIMPLE = "simple"  # sans compte
+    CHALLENGER = "challenger"  # compte par téléphone ou e-mail, points, série
+
+
+class CodeChannel(StrEnum):
+    """Canal d'envoi du code de confirmation."""
+
+    SMS = "sms"
+    EMAIL = "email"
+
+
+class RewardKind(StrEnum):
+    """Origine des points (CHA-05, CHA-06)."""
+
+    RECORDING = "enregistrement"  # 10 points si la voix est validée
+    VALIDATION = "validation"  # 2 points si l'avis va dans le sens de la décision finale
+    STREAK = "serie"  # bonus de jours consécutifs, suit le sort de la voix qui a prolongé la série
+
+
+class RewardStatus(StrEnum):
+    """État des points (CHA-07)."""
+
+    PENDING = "en_attente"
+    CONFIRMED = "confirme"
+    CANCELLED = "annule"
+
+
+class AccountResult(StrEnum):
+    """Issue de la confirmation d'un compte Challenger."""
+
+    CREATED = "compte_cree"  # ce téléphone devient le compte
+    MERGED = "fusionne"  # le compte existait (autre téléphone) : ce téléphone y est rattaché
+    ALREADY = "deja_challenger"
+
+
+# ---------------------------------------------------------------------------
 # Guides vocaux : tout ce que l'application dit à voix haute
 # ---------------------------------------------------------------------------
 VOICE_GUIDE_KEYS: dict[str, str] = {
@@ -205,6 +246,13 @@ VOICE_GUIDE_KEYS: dict[str, str] = {
     "ecouter_et_juger": "Écoutez : est-ce bien dit ?",
     "merci": "Merci pour votre aide",
     "retrait_confirme": "Vos enregistrements ont été supprimés",
+    "invitation_challenger": "Relevez le défi : gagnez des points avec un compte",
+    "taper_numero": "Tapez votre numéro de téléphone",
+    "taper_code": "Tapez le code reçu par SMS",
+    "points_gagnes": "Bravo, vous avez gagné des points",
+    "serie_continue": "Vous parlez chaque jour : points en plus",
+    "autoriser_micro": "Appuyez sur Autoriser pour utiliser le micro",
+    "installer_app": "Ajoutez l'application sur votre écran d'accueil",
 }
 
 

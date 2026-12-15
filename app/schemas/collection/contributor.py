@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import Field
 
-from app.core.constants import AgeRange, ConsentMethod, Gender, Region, SyncResult
+from app.core.constants import AgeRange, ConsentMethod, ContributorMode, Gender, Region, SyncResult
 from app.schemas.common.base import InputModel, ORMModel
 
 
@@ -57,6 +57,8 @@ class ContributorOut(ORMModel):
     """Profil pseudonyme du contributeur."""
 
     id: str
+    mode: ContributorMode = Field(description="simple (sans compte) ou challenger.")
+    account: str | None = Field(default=None, description="Numéro ou e-mail du compte Challenger, masqué.")
     language_code: str
     age_range: AgeRange | None
     gender: Gender | None

@@ -5,6 +5,7 @@ from datetime import datetime
 from sqlalchemy import Boolean, DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.constants import ContributorMode
 from app.database.base import Base, TimestampMixin, new_id
 
 
@@ -18,6 +19,13 @@ class Contributor(TimestampMixin, Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    mode: Mapped[str] = mapped_column(String(16), default=ContributorMode.SIMPLE, index=True)
+    # Mode Challenger seulement (données personnelles, sur demande de la personne) :
+    phone: Mapped[str | None] = mapped_column(String(20), unique=True)  # E.164, ex. +224620123456
+    email: Mapped[str | None] = mapped_column(String(255), unique=True)
+    account_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Téléphone rattaché à un compte Challenger ouvert ailleurs : son jeton agit au nom de ce compte (API-10)
+    merged_into_id: Mapped[str | None] = mapped_column(ForeignKey("contributors.id", ondelete="SET NULL"), index=True)
     language_code: Mapped[str] = mapped_column(ForeignKey("languages.code"), index=True)
     age_range: Mapped[str | None] = mapped_column(String(16), index=True)
     gender: Mapped[str | None] = mapped_column(String(16), index=True)

@@ -43,6 +43,11 @@ class RecordingRepository(BaseRepository[Recording]):
         )
         return (await self.session.execute(stmt)).unique().scalars().all()
 
+    async def ids_of(self, contributor_id: str) -> list[str]:
+        """Identifiants des voix d'un contributeur."""
+        stmt = select(Recording.id).where(Recording.contributor_id == contributor_id)
+        return list((await self.session.execute(stmt)).scalars().all())
+
     async def withdraw_all(self, contributor_id: str) -> list[str | None]:
         """Marque « retiré » tous les enregistrements d'un contributeur et renvoie les fichiers à supprimer."""
         paths = (
@@ -102,6 +107,11 @@ class ValidationRepository(BaseRepository[Validation]):
             return []
         stmt = select(Validation.id).where(Validation.id.in_(ids), Validation.contributor_id == contributor_id)
         return list((await self.session.execute(stmt)).scalars().all())
+
+    async def for_recording(self, recording_id: str) -> Sequence[Validation]:
+        """Avis donnés sur une voix."""
+        stmt = select(Validation).where(Validation.recording_id == recording_id)
+        return (await self.session.execute(stmt)).scalars().all()
 
     async def count_by_contributor(self, contributor_id: str) -> int:
         """Nombre d'avis donnés par un contributeur."""

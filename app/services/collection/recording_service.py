@@ -27,6 +27,7 @@ from app.database.repositories.collection.recording_repository import RecordingR
 from app.observability.metrics import RECORDINGS_TOTAL, VALIDATIONS_TOTAL
 from app.schemas.collection.recording import RecordingReview, ValidationIn
 from app.services.collection.language_service import LanguageService
+from app.services.collection.reward_service import RewardService
 from app.services.common.audit_service import AuditService
 
 
@@ -141,6 +142,7 @@ class RecordingService:
                 now=now,
             )
         contributor.last_seen_at = now
+        await RewardService(self.session).on_recording(recording)
         RECORDINGS_TOTAL.labels(language_code, SyncResult.ACCEPTED).inc()
         return recording, SyncResult.ACCEPTED
 
@@ -197,7 +199,7 @@ class RecordingService:
             return SyncResult.REFUSED, "enregistrement_retire"
         try:
             async with self.session.begin_nested():
-                await self.validations.create(
+                validation = await self.validations.create(
                     id=validation_id,
                     recording_id=recording.id,
                     contributor_id=contributor.id,
@@ -210,8 +212,11 @@ class RecordingService:
             recording.votes_yes += 1
         else:
             recording.votes_no += 1
+        rewards = RewardService(self.session)
+        await rewards.on_vote(validation)
         self._apply_consensus(recording)
         await self.session.flush()
+        await rewards.settle(recording)
         return SyncResult.ACCEPTED, None
 
     @staticmethod
@@ -242,6 +247,7 @@ class RecordingService:
             changes["reviewed_at"] = utcnow() if changes["status"] != RecordingStatus.PENDING else None
             changes["reviewed_by_id"] = user.id if changes["status"] != RecordingStatus.PENDING else None
         await self.recordings.update(recording, **changes)
+        await RewardService(self.session).settle(recording)
         await AuditService(self.session).log(
             actor=user.full_name,
             actor_id=user.id,

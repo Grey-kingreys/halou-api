@@ -49,6 +49,7 @@ OPENAPI_TAGS: list[dict[str, str]] = [
     {"name": "Application : Langues", "description": "Langues, listes de choix, paquet vocal hors connexion."},
     {"name": "Application : Contributeur", "description": "Inscription sans compte, profil, consentement, retrait."},
     {"name": "Application : Collecte", "description": "Lots de missions, envoi des voix, écoutes, synchronisation."},
+    {"name": "Application : Challenger", "description": "Compte par téléphone ou e-mail, points, série de jours."},
     {"name": "Authentification", "description": "Connexion au back-office, jetons, profil, mot de passe."},
     {"name": "Administration : Tableau de bord", "description": "Avancement de la collecte, export du jeu de données."},
     {"name": "Administration : Langues", "description": "Langues et guides vocaux."},

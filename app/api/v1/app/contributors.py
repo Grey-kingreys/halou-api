@@ -7,9 +7,10 @@ from fastapi.responses import JSONResponse, Response
 
 from app.api.dependencies import CurrentContributor, DbSession
 from app.core.config import settings
-from app.core.constants import SyncResult
+from app.core.constants import CodeChannel, SyncResult
 from app.core.exceptions import error_responses
 from app.core.rate_limiting import rate_limit
+from app.integrations.messaging import mask
 from app.schemas.collection.contributor import (
     ContributorOut,
     ContributorRegister,
@@ -27,6 +28,10 @@ Authenticated = error_responses(401)
 def _out(contributor) -> dict:
     data = ContributorOut.model_validate(contributor).model_dump()
     data["has_consent_audio"] = bool(contributor.consent_audio_path)
+    if contributor.phone:
+        data["account"] = mask(CodeChannel.SMS, contributor.phone)
+    elif contributor.email:
+        data["account"] = mask(CodeChannel.EMAIL, contributor.email)
     return data
 
 
