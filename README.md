@@ -13,17 +13,25 @@ Stack : FastAPI · SQLAlchemy 2 async · PostgreSQL 16 · Redis 7 · Alembic · 
 
 ## Démarrer
 
+Ports Kumakaan (plage 41xx) : API 4100, PostgreSQL 4132, Redis 4179 ; web sur 4101, PWA sur 4102.
+
 ```powershell
-copy .env.example .env
-docker compose -f compose.dev.yml up -d          # PostgreSQL + Redis
+copy .env.example .env                            # puis renseigner ADMIN_PASSWORD et DEMO_ADMIN_PASSWORD (valeurs factices)
+docker compose -f compose.dev.yml up -d postgres redis
 uv sync
+uv run alembic upgrade head                       # migrations
 uv run python scripts/init_db.py                  # migrations, rôles, 3 langues, super-admin
-uv run python scripts/seed_demo.py                # 5 consignes publiées par langue (audio = bip de démo)
-uv run uvicorn app.main:app --reload
+uv run python scripts/seed_demo.py                # données de démo, relançable sans doublon
+uv run uvicorn app.main:app --reload --port 4100
 ```
 
-- Swagger : http://localhost:8000/docs
-- Compte de développement : `admin@kuma.gn` / `ChangeMoi!2026`
+- Swagger : http://localhost:4100/docs
+- Compte de développement : `admin@kuma.gn` / `ChangeMoi!2026` (ou `ADMIN_EMAIL` / `ADMIN_PASSWORD` du `.env`)
+- Données de démo (`scripts/seed_demo.py`) : par langue, 5 consignes « décrire une image » publiées (illustrations de
+  `scripts/demo_images/`) et une consigne texte ; compte de démo créé si `DEMO_ADMIN_EMAIL` et `DEMO_ADMIN_PASSWORD`
+  sont renseignés dans `.env`.
+- CORS : origines autorisées dans `CORS_ORIGINS` (web 4101 et PWA 4102 par défaut).
+- Contrat : `uv run python scripts/export_openapi.py` régénère `openapi.json`, source des types du web et de la PWA.
 
 Tout en conteneurs, API comprise : `docker compose -f compose.dev.yml --profile api up -d --build`.
 
@@ -31,7 +39,7 @@ Tout en conteneurs, API comprise : `docker compose -f compose.dev.yml --profile 
 
 ```powershell
 uv run pytest                                     # SQLite, aucun service requis
-$env:TEST_DATABASE_URL="postgresql+asyncpg://kuma:kuma@localhost:5432/kuma_test"; uv run pytest
+$env:TEST_DATABASE_URL="postgresql+asyncpg://kuma:kuma@localhost:4132/kuma_test"; uv run pytest
 uv run ruff check . ; uv run ruff format --check .
 ```
 
@@ -67,6 +75,6 @@ app/
   schemas/           contrat d'API (Pydantic, camelCase)
   services/          règles métier
 migrations/          Alembic
-scripts/             init_db.py, seed_demo.py
+scripts/             init_db.py, seed_demo.py, export_openapi.py
 tests/               unit/, integration/
 ```

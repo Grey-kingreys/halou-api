@@ -1,12 +1,17 @@
-"""Ce fichier sert à charger des consignes de démonstration publiées, pour que le front teste le parcours complet.
+"""Ce fichier sert à charger des données de démonstration : compte de démo et consignes publiées.
 
-Usage (développement uniquement) : `uv run python scripts/seed_demo.py`
+Usage (développement uniquement, après `scripts/init_db.py`) : `uv run python scripts/seed_demo.py`
+Idempotent : peut être relancé sans créer de doublon.
+Crée, pour chaque langue active : cinq consignes « décrire une image » (illustrations de scripts/demo_images)
+et une consigne texte d'appoint. Crée aussi un compte back-office de démo si DEMO_ADMIN_EMAIL et
+DEMO_ADMIN_PASSWORD sont renseignés dans .env (identifiants factices, jamais en dur).
 L'audio des consignes est un simple bip : à remplacer par de vraies voix enregistrées par des locuteurs natifs.
 """
 
 import asyncio
 import io
 import math
+import shutil
 import struct
 import sys
 import wave
@@ -15,21 +20,28 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from sqlalchemy import select
+
 from app.core.config import settings
-from app.core.constants import ContentStatus, PromptKind
+from app.core.constants import ContentStatus, PromptKind, RoleName
+from app.core.security import hash_password
 from app.database.models.collection.prompt import Prompt
 from app.database.repositories.collection.language_repository import LanguageRepository
-from app.database.repositories.collection.prompt_repository import PromptRepository
+from app.database.repositories.common.user_repository import RoleRepository, UserRepository
 from app.database.session import dispose_engine, session_scope
 
 
-DEMO = (
-    (PromptKind.REPEAT, "salutations", "Bonjour, comment allez-vous ?"),
-    (PromptKind.REPEAT, "famille", "Ma mère prépare le repas."),
-    (PromptKind.REPEAT, "nombres", "J'ai acheté trois sacs de riz."),
-    (PromptKind.ANSWER, "sante", "Que faites-vous quand un enfant a de la fièvre ?"),
-    (PromptKind.FREE_SPEECH, "contes", "Racontez un proverbe que vous aimez."),
+IMAGES_DIR = Path(__file__).resolve().parent / "demo_images"
+
+# (theme, French text) ; each theme has an illustration IMAGES_DIR / f"{theme}.svg"
+IMAGE_PROMPTS = (
+    ("home", "Que voyez-vous dans cette maison ?"),
+    ("market", "Que voyez-vous au marché ?"),
+    ("farm", "Que voyez-vous dans ce champ ?"),
+    ("health", "Que voyez-vous au centre de santé ?"),
+    ("transport", "Que voyez-vous sur cette route ?"),
 )
+TEXT_PROMPT = (PromptKind.REPEAT, "salutations", "Bonjour, comment allez-vous ?")
 
 
 def beep_wav() -> bytes:
@@ -44,20 +56,50 @@ def beep_wav() -> bytes:
     return buffer.getvalue()
 
 
+async def ensure_demo_account() -> None:
+    """Crée le compte back-office de démo (super-administrateur) s'il est configuré et absent."""
+    email, password = settings.DEMO_ADMIN_EMAIL.lower(), settings.DEMO_ADMIN_PASSWORD
+    if not email or not password:
+        print("Compte de démo ignoré : DEMO_ADMIN_EMAIL ou DEMO_ADMIN_PASSWORD absent de .env.")
+        return
+    async with session_scope() as session:
+        users = UserRepository(session)
+        if await users.get_by_email(email) is not None:
+            return
+        role = await RoleRepository(session).get_by_name(RoleName.SUPER_ADMIN)
+        if role is None:
+            sys.exit("Rôles absents : lancer d'abord `uv run python scripts/init_db.py`.")
+        await users.create(
+            email=email, full_name="Compte de démo", hashed_password=hash_password(password), role_id=role.id
+        )
+        print(f"Compte de démo créé : {email}")
+
+
 async def main() -> None:
-    """Crée cinq consignes publiées par langue (une seule fois)."""
+    """Crée le compte de démo et, par langue, les consignes de démo manquantes (repérées par langue et thème)."""
     if settings.is_production:
         sys.exit("Données de démonstration interdites en production.")
+    await ensure_demo_account()
     target = settings.MEDIA_ROOT / "prompts" / "demo"
-    target.mkdir(parents=True, exist_ok=True)
+    (target / "images").mkdir(parents=True, exist_ok=True)
     (target / "bip.wav").write_bytes(beep_wav())
+    for theme, _ in IMAGE_PROMPTS:
+        shutil.copyfile(IMAGES_DIR / f"{theme}.svg", target / "images" / f"{theme}.svg")
     audio_url = f"{settings.MEDIA_URL}/prompts/demo/bip.wav"
+    wanted = [
+        (PromptKind.DESCRIBE_IMAGE, theme, text, f"{settings.MEDIA_URL}/prompts/demo/images/{theme}.svg")
+        for theme, text in IMAGE_PROMPTS
+    ]
+    wanted.append((*TEXT_PROMPT, None))
     async with session_scope() as session:
-        prompts = PromptRepository(session)
         for language in await LanguageRepository(session).list_ordered(active_only=True):
-            if await prompts.count(language_code=language.code):
-                continue
-            for kind, theme, text_fr in DEMO:
+            existing = set(
+                (await session.execute(select(Prompt.theme).where(Prompt.language_code == language.code))).scalars()
+            )
+            created = 0
+            for kind, theme, text_fr, image_url in wanted:
+                if theme in existing:
+                    continue
                 session.add(
                     Prompt(
                         language_code=language.code,
@@ -65,10 +107,12 @@ async def main() -> None:
                         theme=theme,
                         text_fr=f"[démo] {text_fr}",
                         audio_url=audio_url,
+                        image_url=image_url,
                         status=ContentStatus.PUBLISHED,
                     )
                 )
-            print(f"{language.name} : {len(DEMO)} consignes de démonstration")
+                created += 1
+            print(f"{language.name} : {created} consigne(s) de démonstration créée(s)")
     await dispose_engine()
 
 

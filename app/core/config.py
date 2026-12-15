@@ -23,7 +23,11 @@ class Settings(BaseSettings):
     API_V1_PREFIX: str = "/api/v1"
     TIMEZONE: str = "Africa/Conakry"
     PUBLIC_SITE_URL: str = "http://localhost:5173"
-    CORS_ORIGINS: list[str] = ["http://localhost:5173", "http://localhost:3000", "http://localhost:8080"]
+    CORS_ORIGINS: list[str] = ["http://localhost:4101", "http://localhost:4102"]
+
+    # Demo back-office account created by scripts/seed_demo.py (fake credentials; empty = no account)
+    DEMO_ADMIN_EMAIL: str = ""
+    DEMO_ADMIN_PASSWORD: str = ""
 
     # --- Sécurité ----------------------------------------------------------
     SECRET_KEY: str = _DEV_SECRET

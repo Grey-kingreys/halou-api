@@ -10,7 +10,7 @@ services:
       POSTGRES_USER: kuma
       POSTGRES_PASSWORD: kuma
       POSTGRES_DB: kuma
-    ports: ["${POSTGRES_PORT:-5432}:5432"]
+    ports: ["${POSTGRES_PORT:-4132}:5432"]
     volumes:
       - pgdata-dev:/var/lib/postgresql/data
       - ./infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -21,7 +21,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    ports: ["${REDIS_PORT:-6379}:6379"]
+    ports: ["${REDIS_PORT:-4179}:6379"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -36,8 +36,8 @@ services:
       REDIS_URL: redis://redis:6379/0
       MEDIA_ROOT: /app/media
       RECORDINGS_ROOT: /app/storage/recordings
-      CORS_ORIGINS: '["http://localhost:3000","http://localhost:5173"]'
-    ports: ["8000:8000"]
+      CORS_ORIGINS: '["http://localhost:4101","http://localhost:4102"]'
+    ports: ["4100:8000"]
     volumes:
       - media-dev:/app/media
       - recordings-dev:/app/storage/recordings
