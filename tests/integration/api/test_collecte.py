@@ -93,7 +93,7 @@ async def test_upload_checks_format_duration_and_checksum(client: AsyncClient, d
     assert good.status_code == 201
 
 
-async def test_community_validation_reaches_consensus(client: AsyncClient, device: dict) -> None:
+async def test_community_validation_reaches_consensus(client: AsyncClient, device: dict, admin_headers: dict) -> None:
     recording_id = (await _send(client, device)).json()["id"]
     # L'auteur ne juge pas sa propre voix et ne la voit pas dans ses écoutes
     assert (await client.get("/api/v1/validation-tasks", headers=device)).json() == []
@@ -108,7 +108,13 @@ async def test_community_validation_reaches_consensus(client: AsyncClient, devic
         "code": "propre_enregistrement",
     }
 
-    for _ in range(2):
+    for index in range(3):
+        if index == 2:
+            # 2 avis positifs ne suffisent pas : la voix n'est pas encore dans le jeu de données
+            stats = (await client.get("/api/v1/me/stats", headers=device)).json()
+            assert stats["recordingsValidated"] == 0
+            before = await client.get("/api/v1/admin/exports/dataset.csv", headers=admin_headers)
+            assert recording_id not in before.text
         listener = await register_device(client)
         tasks = (await client.get("/api/v1/validation-tasks", headers=listener)).json()
         assert tasks[0]["id"] == recording_id
@@ -123,6 +129,8 @@ async def test_community_validation_reaches_consensus(client: AsyncClient, devic
         assert resent["items"][0]["result"] == "deja_recu"
     stats = (await client.get("/api/v1/me/stats", headers=device)).json()
     assert stats["recordingsValidated"] == 1 and stats["recordings"] == 1
+    after = await client.get("/api/v1/admin/exports/dataset.csv", headers=admin_headers)
+    assert recording_id in after.text
 
 
 async def test_withdrawal_deletes_voices_and_revokes_token(

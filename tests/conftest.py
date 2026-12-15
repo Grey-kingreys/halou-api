@@ -19,6 +19,7 @@ os.environ.update(
         "DATABASE_URL_OVERRIDE": os.environ.get("TEST_DATABASE_URL") or f"sqlite+aiosqlite:///{_DB_FILE}",
         "SECRET_KEY": "test-secret-key-test-secret-key-test-secret-key-0123456789",
         "LOG_LEVEL": "WARNING",
+        "VALIDATION_VOTES_REQUIRED": "3",  # fixed here so a local .env cannot change the consensus under test
         "MEDIA_ROOT": str(Path(tempfile.gettempdir()) / "kuma_test_media"),
         "RECORDINGS_ROOT": str(Path(tempfile.gettempdir()) / "kuma_test_recordings"),
     }

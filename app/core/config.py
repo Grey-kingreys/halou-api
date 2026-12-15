@@ -66,7 +66,7 @@ class Settings(BaseSettings):
     AUDIO_MAX_DURATION_MS: int = 120_000
 
     # --- Collecte -----------------------------------------------------------
-    VALIDATION_VOTES_REQUIRED: int = 2  # « oui » (ou « non ») concordants pour valider (ou rejeter)
+    VALIDATION_VOTES_REQUIRED: int = 3  # « oui » (ou « non ») concordants pour valider (ou rejeter)
     TASKS_BATCH_MAX: int = 50  # consignes téléchargées d'un coup pour travailler hors connexion
     CONSENT_VERSION: str = "2026-12"
 

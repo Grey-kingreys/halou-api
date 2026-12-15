@@ -72,7 +72,8 @@ erDiagram
   un son est refusé, quel que soit son nom. Durée 0,8 s à 120 s, 10 Mo maximum.
 - **Intégrité** : si le téléphone envoie `checksumSha256` et qu'il ne correspond pas, le fichier est supprimé et
   l'envoi refusé (422) : le téléphone le renvoie.
-- **Consensus** : `VALIDATION_VOTES_REQUIRED` (2) « oui » majoritaires → `valide` ; autant de « non »
+- **Consensus** : `VALIDATION_VOTES_REQUIRED` (3) « oui » majoritaires, de 3 personnes différentes → `valide`, et la voix entre
+  alors dans le jeu de données (tableau de bord et export CSV, qui filtrent sur ce statut) ; autant de « non »
   majoritaires → `rejete`. La décision d'un linguiste l'emporte et fige le statut.
 - **Distribution des consignes** : jamais deux fois la même à une personne, les moins fournies d'abord, celles
   qui ont atteint leur objectif en dernier.
