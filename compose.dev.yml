@@ -1,21 +1,21 @@
 # Ce fichier sert à démarrer les dépendances de développement : PostgreSQL et Redis.
 # Lancement : `docker compose -f compose.dev.yml up -d` puis `uv run uvicorn app.main:app --reload`
 # Tout en conteneurs (API comprise) : `docker compose -f compose.dev.yml --profile api up -d --build`
-name: kuma-dev
+name: kumakaan-dev
 
 services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: kuma
-      POSTGRES_PASSWORD: kuma
-      POSTGRES_DB: kuma
+      POSTGRES_USER: kumakaan
+      POSTGRES_PASSWORD: kumakaan
+      POSTGRES_DB: kumakaan
     ports: ["${POSTGRES_PORT:-4132}:5432"]
     volumes:
       - pgdata-dev:/var/lib/postgresql/data
       - ./infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U kuma"]
+      test: ["CMD-SHELL", "pg_isready -U kumakaan"]
       interval: 5s
       retries: 10
 

@@ -4,9 +4,9 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_
 
 
 # --- HTTP -----------------------------------------------------------------
-HTTP_REQUESTS_TOTAL = Counter("kuma_http_requests_total", "Requêtes HTTP", ["method", "path", "status"])
+HTTP_REQUESTS_TOTAL = Counter("kumakaan_http_requests_total", "Requêtes HTTP", ["method", "path", "status"])
 HTTP_REQUEST_DURATION = Histogram(
-    "kuma_http_request_duration_seconds",
+    "kumakaan_http_request_duration_seconds",
     "Durée des requêtes HTTP",
     ["method", "path"],
     buckets=(0.01, 0.05, 0.1, 0.25, 0.3, 0.5, 1, 2.5, 5),
@@ -14,9 +14,9 @@ HTTP_REQUEST_DURATION = Histogram(
 
 # --- Collecte ---------------------------------------------------------------
 RECORDINGS_TOTAL = Counter(
-    "kuma_recordings_total", "Enregistrements reçus", ["language", "result"]
+    "kumakaan_recordings_total", "Enregistrements reçus", ["language", "result"]
 )  # result : accepte | deja_recu | refuse
-VALIDATIONS_TOTAL = Counter("kuma_validations_total", "Écoutes de validation reçues", ["vote", "result"])
+VALIDATIONS_TOTAL = Counter("kumakaan_validations_total", "Écoutes de validation reçues", ["vote", "result"])
 
 
 def render_metrics() -> tuple[bytes, str]:

@@ -9,7 +9,7 @@ from app.database.base import Base, TimestampMixin, new_id
 
 
 class User(TimestampMixin, Base):
-    """Compte d'un membre de l'équipe KUMA (linguiste, analyste, administrateur) ; mot de passe stocké haché (Argon2)."""
+    """Compte d'un membre de l'équipe Kumakaan (linguiste, analyste, administrateur) ; mot de passe stocké haché (Argon2)."""
 
     __tablename__ = "users"
 

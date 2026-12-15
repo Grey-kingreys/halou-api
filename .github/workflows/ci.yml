@@ -31,10 +31,10 @@ jobs:
     services:
       postgres:
         image: postgres:16-alpine
-        env: { POSTGRES_USER: kuma, POSTGRES_PASSWORD: kuma, POSTGRES_DB: kuma }
+        env: { POSTGRES_USER: kumakaan, POSTGRES_PASSWORD: kumakaan, POSTGRES_DB: kumakaan }
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U kuma" --health-interval 5s --health-retries 10
+          --health-cmd "pg_isready -U kumakaan" --health-interval 5s --health-retries 10
     env:
       POSTGRES_HOST: localhost
     steps:
@@ -46,7 +46,7 @@ jobs:
         run: uv run python scripts/init_db.py && uv run python scripts/seed_demo.py
       - name: Tests sur PostgreSQL
         env:
-          TEST_DATABASE_URL: postgresql+asyncpg://kuma:kuma@localhost:5432/kuma
+          TEST_DATABASE_URL: postgresql+asyncpg://kumakaan:kumakaan@localhost:5432/kumakaan
         run: uv run pytest -q
 
   image:
@@ -54,4 +54,4 @@ jobs:
     needs: qualite
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -f docker/Dockerfile.api -t kuma-api:ci .
+      - run: docker build -f docker/Dockerfile.api -t kumakaan-api:ci .

@@ -1,4 +1,4 @@
-"""Socle initial KUMA : comptes, rôles, journal, langues, guides vocaux, consignes, contributeurs, voix, écoutes.
+"""Socle initial Kumakaan : comptes, rôles, journal, langues, guides vocaux, consignes, contributeurs, voix, écoutes.
 
 Revision ID: 0001
 Revises: 

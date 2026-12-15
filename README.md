@@ -1,4 +1,4 @@
-# KUMA API : La voix de nos langues
+# Kumakaan API : La voix de nos langues
 
 API de collecte de voix en **Pular, Soussou et Malinké**, conçue pour des personnes qui ne savent ni lire ni
 écrire, sur des téléphones simples et un réseau intermittent.
@@ -26,7 +26,7 @@ uv run uvicorn app.main:app --reload --port 4100
 ```
 
 - Swagger : http://localhost:4100/docs
-- Compte de développement : `admin@kuma.gn` / `ChangeMoi!2026` (ou `ADMIN_EMAIL` / `ADMIN_PASSWORD` du `.env`)
+- Compte de développement : `admin@kumakaan.gn` / `ChangeMoi!2026` (ou `ADMIN_EMAIL` / `ADMIN_PASSWORD` du `.env`)
 - Données de démo (`scripts/seed_demo.py`) : par langue, 5 consignes « décrire une image » publiées (illustrations de
   `scripts/demo_images/`) et une consigne texte ; compte de démo créé si `DEMO_ADMIN_EMAIL` et `DEMO_ADMIN_PASSWORD`
   sont renseignés dans `.env`.
@@ -41,7 +41,7 @@ Tout en conteneurs, API comprise : `docker compose -f compose.dev.yml --profile 
 
 ```powershell
 uv run pytest                                     # SQLite, aucun service requis
-$env:TEST_DATABASE_URL="postgresql+asyncpg://kuma:kuma@localhost:4132/kuma_test"; uv run pytest
+$env:TEST_DATABASE_URL="postgresql+asyncpg://kumakaan:kumakaan@localhost:4132/kumakaan_test"; uv run pytest
 uv run ruff check . ; uv run ruff format --check .
 ```
 
@@ -49,7 +49,7 @@ uv run ruff check . ; uv run ruff format --check .
 
 `compose.yml` lance l'API (Gunicorn + Uvicorn, migrations au démarrage), PostgreSQL, Redis et Nginx.
 Renseigner `.env` (`SECRET_KEY`, `POSTGRES_PASSWORD`, `ENVIRONMENT=production`, `ADMIN_PASSWORD`) et le domaine
-dans `infrastructure/nginx/kuma.conf`, puis :
+dans `infrastructure/nginx/kumakaan.conf`, puis :
 
 ```bash
 docker compose up -d --build

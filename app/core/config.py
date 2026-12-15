@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     # --- Application -------------------------------------------------------
-    APP_NAME: str = "KUMA API"
+    APP_NAME: str = "Kumakaan API"
     ENVIRONMENT: Literal["development", "staging", "production", "test"] = "development"
     DEBUG: bool = False
     API_V1_PREFIX: str = "/api/v1"
@@ -44,9 +44,9 @@ class Settings(BaseSettings):
     # --- PostgreSQL --------------------------------------------------------
     POSTGRES_HOST: str = "localhost"
     POSTGRES_PORT: int = 5432
-    POSTGRES_USER: str = "kuma"
-    POSTGRES_PASSWORD: str = "kuma"
-    POSTGRES_DB: str = "kuma"
+    POSTGRES_USER: str = "kumakaan"
+    POSTGRES_PASSWORD: str = "kumakaan"
+    POSTGRES_DB: str = "kumakaan"
     DB_POOL_SIZE: int = 10
     DB_MAX_OVERFLOW: int = 20
     DATABASE_URL_OVERRIDE: str | None = Field(default=None, description="URL complète (tests : sqlite+aiosqlite)")
@@ -107,7 +107,7 @@ class Settings(BaseSettings):
                 weak.append("SECRET_KEY")
             elif len(self.SECRET_KEY) < 32:
                 weak.append("SECRET_KEY (moins de 32 caractères)")
-            if self.POSTGRES_PASSWORD in ("", "kuma") or "change-me" in self.POSTGRES_PASSWORD.lower():
+            if self.POSTGRES_PASSWORD in ("", "kumakaan") or "change-me" in self.POSTGRES_PASSWORD.lower():
                 weak.append("POSTGRES_PASSWORD")
             if self.DEBUG:
                 weak.append("DEBUG (doit valoir false)")

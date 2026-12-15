@@ -1,7 +1,7 @@
 """Ce fichier sert à fournir la configuration et les fixtures communes des tests (base, comptes, client HTTP).
 
 Par défaut les tests tournent sur SQLite (aucun service requis). Pour PostgreSQL :
-`TEST_DATABASE_URL=postgresql+asyncpg://kuma:kuma@localhost:5432/kuma_test uv run pytest`
+`TEST_DATABASE_URL=postgresql+asyncpg://kumakaan:kumakaan@localhost:5432/kumakaan_test uv run pytest`
 """
 
 import io
@@ -12,7 +12,7 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 
-_DB_FILE = Path(tempfile.gettempdir()) / "kuma_test.sqlite3"
+_DB_FILE = Path(tempfile.gettempdir()) / "kumakaan_test.sqlite3"
 os.environ.update(
     {
         "ENVIRONMENT": "test",
@@ -20,8 +20,8 @@ os.environ.update(
         "SECRET_KEY": "test-secret-key-test-secret-key-test-secret-key-0123456789",
         "LOG_LEVEL": "WARNING",
         "VALIDATION_VOTES_REQUIRED": "3",  # fixed here so a local .env cannot change the consensus under test
-        "MEDIA_ROOT": str(Path(tempfile.gettempdir()) / "kuma_test_media"),
-        "RECORDINGS_ROOT": str(Path(tempfile.gettempdir()) / "kuma_test_recordings"),
+        "MEDIA_ROOT": str(Path(tempfile.gettempdir()) / "kumakaan_test_media"),
+        "RECORDINGS_ROOT": str(Path(tempfile.gettempdir()) / "kumakaan_test_recordings"),
     }
 )
 

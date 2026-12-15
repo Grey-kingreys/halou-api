@@ -37,7 +37,7 @@ async def export_dataset(
     Les voix retirées ne sont jamais exportées. Chaque export est tracé au journal (Avertissement).
     """
     content = await DashboardService(session).export_manifest(language_code, status, user)
-    filename = f"kuma-{language_code or 'toutes'}-{status}.csv"
+    filename = f"kumakaan-{language_code or 'toutes'}-{status}.csv"
     return Response(
         content,
         media_type="text/csv; charset=utf-8",

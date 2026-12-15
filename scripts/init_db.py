@@ -73,14 +73,14 @@ async def ensure_roles_and_admin() -> None:
             if await languages.get(language["code"]) is None:
                 await languages.create(**language)
         users = UserRepository(session)
-        email = os.environ.get("ADMIN_EMAIL", "admin@kuma.gn").lower()
+        email = os.environ.get("ADMIN_EMAIL", "admin@kumakaan.gn").lower()
         if await users.get_by_email(email) is None:
             password = admin_password(os.environ.get("ADMIN_PASSWORD"))
             admin_role = await roles.get_by_name(RoleName.SUPER_ADMIN)
             assert admin_role is not None
             await users.create(
                 email=email,
-                full_name=os.environ.get("ADMIN_NAME", "Administrateur KUMA"),
+                full_name=os.environ.get("ADMIN_NAME", "Administrateur Kumakaan"),
                 hashed_password=hash_password(password),
                 role_id=admin_role.id,
             )

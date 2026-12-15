@@ -1,4 +1,4 @@
-"""Ce fichier sert à définir les constantes et énumérations métier de KUMA.
+"""Ce fichier sert à définir les constantes et énumérations métier de Kumakaan.
 
 Les valeurs envoyées par l'API sont des codes stables en minuscules (`femme`, `ecouter_repeter`) : l'application
 mobile les associe à une icône et à un guide vocal, jamais à un texte obligatoire. Les libellés français

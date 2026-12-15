@@ -17,7 +17,7 @@ from app.core.logging import get_logger
 logger = get_logger(__name__)
 
 
-class KumaError(Exception):
+class KumakaanError(Exception):
     """Exception de base : toutes les erreurs métier en héritent.
 
     Attributes:
@@ -42,7 +42,7 @@ class KumaError(Exception):
         super().__init__(self.message)
 
 
-class NotFoundError(KumaError):
+class NotFoundError(KumakaanError):
     """Ressource introuvable (HTTP 404)."""
 
     status_code = status.HTTP_404_NOT_FOUND
@@ -50,7 +50,7 @@ class NotFoundError(KumaError):
     message = "Ressource introuvable."
 
 
-class ConflictError(KumaError):
+class ConflictError(KumakaanError):
     """Action incompatible avec l'état actuel de la ressource (HTTP 409)."""
 
     status_code = status.HTTP_409_CONFLICT
@@ -58,7 +58,7 @@ class ConflictError(KumaError):
     message = "La ressource est en conflit avec l'état actuel."
 
 
-class AuthenticationError(KumaError):
+class AuthenticationError(KumakaanError):
     """Authentification absente, invalide ou expirée (HTTP 401)."""
 
     status_code = status.HTTP_401_UNAUTHORIZED
@@ -74,7 +74,7 @@ class AccountLockedError(AuthenticationError):
     message = "Compte verrouillé temporairement après plusieurs échecs. Réessayez plus tard."
 
 
-class PermissionDeniedError(KumaError):
+class PermissionDeniedError(KumakaanError):
     """Droits insuffisants pour l'action demandée (HTTP 403)."""
 
     status_code = status.HTTP_403_FORBIDDEN
@@ -82,7 +82,7 @@ class PermissionDeniedError(KumaError):
     message = "Vous n'avez pas les droits nécessaires pour cette action."
 
 
-class ValidationError(KumaError):
+class ValidationError(KumakaanError):
     """Données fournies invalides (HTTP 422)."""
 
     status_code = 422
@@ -90,7 +90,7 @@ class ValidationError(KumaError):
     message = "Les données fournies sont invalides."
 
 
-class RateLimitError(KumaError):
+class RateLimitError(KumakaanError):
     """Quota de requêtes dépassé (HTTP 429)."""
 
     status_code = status.HTTP_429_TOO_MANY_REQUESTS
@@ -98,7 +98,7 @@ class RateLimitError(KumaError):
     message = "Trop de requêtes, veuillez réessayer plus tard."
 
 
-class SpamSuspectedError(KumaError):
+class SpamSuspectedError(KumakaanError):
     """Formulaire public refusé par les contrôles anti-spam (HTTP 400)."""
 
     status_code = status.HTTP_400_BAD_REQUEST
@@ -106,7 +106,7 @@ class SpamSuspectedError(KumaError):
     message = "Votre envoi n'a pas pu être accepté. Réessayez dans quelques minutes."
 
 
-class IntegrationError(KumaError):
+class IntegrationError(KumakaanError):
     """Erreur renvoyée par un service externe : stockage, service tiers… (HTTP 502)."""
 
     status_code = status.HTTP_502_BAD_GATEWAY
@@ -114,7 +114,7 @@ class IntegrationError(KumaError):
     message = "Le service externe a renvoyé une erreur."
 
 
-class NotImplementedYetError(KumaError):
+class NotImplementedYetError(KumakaanError):
     """Fonctionnalité déclarée dans le contrat d'API mais pas encore développée (HTTP 501).
 
     Les squelettes des paliers lèvent cette erreur : la route apparaît déjà dans Swagger avec son contrat
@@ -311,8 +311,8 @@ def register_exception_handlers(app: FastAPI) -> None:
         app: application FastAPI.
     """
 
-    @app.exception_handler(KumaError)
-    async def handle_business_error(request: Request, exc: KumaError) -> JSONResponse:
+    @app.exception_handler(KumakaanError)
+    async def handle_business_error(request: Request, exc: KumakaanError) -> JSONResponse:
         """Convertit une erreur métier en réponse JSON (journalisée selon sa gravité).
 
         Args:
