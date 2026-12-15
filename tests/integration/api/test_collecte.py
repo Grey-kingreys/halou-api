@@ -1,0 +1,143 @@
+"""Tests du parcours de l'application : inscription sans compte, consignes, envoi hors connexion, écoutes, retrait."""
+
+import hashlib
+import uuid
+from datetime import UTC, datetime
+
+from httpx import AsyncClient
+
+from tests.conftest import make_wav, register_device
+
+
+PROMPT = "00000000-0000-4000-8000-000000000000"
+
+
+async def _send(client: AsyncClient, headers: dict, recording_id: str | None = None, **extra: object):
+    data = {
+        "id": recording_id or str(uuid.uuid4()),
+        "durationMs": "1500",
+        "recordedAt": datetime.now(UTC).isoformat(),
+        "promptId": PROMPT,
+    } | {k: str(v) for k, v in extra.items()}
+    return await client.post(
+        "/api/v1/recordings", headers=headers, data=data, files={"file": ("voix.wav", make_wav(), "audio/wav")}
+    )
+
+
+async def test_languages_and_offline_pack(client: AsyncClient, seeded: None) -> None:
+    languages = (await client.get("/api/v1/languages")).json()
+    assert [lang["code"] for lang in languages] == ["fuf", "sus", "emk"]
+    pack = (await client.get("/api/v1/languages/fuf/pack")).json()
+    assert pack["language"]["nativeName"] == "Pulaar"
+    assert "appuyer_pour_parler" in pack["missingVoiceGuides"]
+    assert {o["code"] for o in pack["options"]["genders"]} == {"femme", "homme", "non_precise"}
+    assert (await client.get("/api/v1/languages/xxx/pack")).status_code == 404
+
+
+async def test_registration_requires_consent_and_no_personal_data(client: AsyncClient, seeded: None) -> None:
+    refused = await client.post(
+        "/api/v1/contributors",
+        json={"languageCode": "fuf", "consent": {"accepted": False, "method": "bouton", "version": "2026-12"}},
+    )
+    assert refused.status_code == 422
+    unknown_field = await client.post(
+        "/api/v1/contributors",
+        json={
+            "languageCode": "fuf",
+            "name": "Aïssatou",
+            "consent": {"accepted": True, "method": "vocal", "version": "1"},
+        },
+    )
+    assert unknown_field.status_code == 422  # aucun champ d'identité accepté
+    headers = await register_device(client, "sus")
+    me = (await client.get("/api/v1/me", headers=headers)).json()
+    assert me["languageCode"] == "sus" and me["ageRange"] is None
+    assert (await client.get("/api/v1/me", headers={"X-Device-Token": "faux"})).status_code == 401
+
+
+async def test_tasks_exclude_drafts_and_already_recorded(client: AsyncClient, device: dict) -> None:
+    tasks = (await client.get("/api/v1/tasks", headers=device)).json()
+    assert len(tasks) == 3 and all(t["audioUrl"] for t in tasks)
+    assert (await _send(client, device)).status_code == 201
+    tasks = (await client.get("/api/v1/tasks", headers=device)).json()
+    assert PROMPT not in {t["id"] for t in tasks}
+
+
+async def test_offline_resend_is_idempotent(client: AsyncClient, device: dict) -> None:
+    recording_id = str(uuid.uuid4())
+    first = await _send(client, device, recording_id)
+    assert first.status_code == 201
+    assert first.json()["result"] == "accepte" and first.json()["status"] == "en_attente"
+    again = await _send(client, device, recording_id)
+    assert again.status_code == 200 and again.json()["result"] == "deja_recu"
+    other_phone = await register_device(client)
+    assert (await _send(client, other_phone, recording_id)).status_code == 409
+    status = await client.post(
+        "/api/v1/sync/status", headers=device, json={"recordingIds": [recording_id, str(uuid.uuid4())]}
+    )
+    assert status.json()["receivedRecordings"] == [recording_id]
+
+
+async def test_upload_checks_format_duration_and_checksum(client: AsyncClient, device: dict) -> None:
+    not_audio = await client.post(
+        "/api/v1/recordings",
+        headers=device,
+        data={"id": str(uuid.uuid4()), "durationMs": "1500", "recordedAt": datetime.now(UTC).isoformat()},
+        files={"file": ("voix.wav", b"<html>pas un son</html>", "audio/wav")},
+    )
+    assert not_audio.status_code == 422
+    assert (await _send(client, device, durationMs=100)).status_code == 422
+    corrupted = await _send(client, device, checksumSha256="0" * 64)
+    assert corrupted.status_code == 422 and corrupted.json()["error"]["details"]["field"] == "checksumSha256"
+    good = await _send(client, device, checksumSha256=hashlib.sha256(make_wav()).hexdigest())
+    assert good.status_code == 201
+
+
+async def test_community_validation_reaches_consensus(client: AsyncClient, device: dict) -> None:
+    recording_id = (await _send(client, device)).json()["id"]
+    # L'auteur ne juge pas sa propre voix et ne la voit pas dans ses écoutes
+    assert (await client.get("/api/v1/validation-tasks", headers=device)).json() == []
+    own = await client.post(
+        "/api/v1/validations",
+        headers=device,
+        json={"items": [{"id": str(uuid.uuid4()), "recordingId": recording_id, "vote": "oui"}]},
+    )
+    assert own.json()["items"][0] == {
+        "id": own.json()["items"][0]["id"],
+        "result": "refuse",
+        "code": "propre_enregistrement",
+    }
+
+    for _ in range(2):
+        listener = await register_device(client)
+        tasks = (await client.get("/api/v1/validation-tasks", headers=listener)).json()
+        assert tasks[0]["id"] == recording_id
+        audio = await client.get(tasks[0]["audioUrl"], headers=listener)
+        assert audio.status_code == 200 and audio.content[:4] == b"RIFF"
+        vote_id = str(uuid.uuid4())
+        batch = {"items": [{"id": vote_id, "recordingId": recording_id, "vote": "oui"}]}
+        assert (await client.post("/api/v1/validations", headers=listener, json=batch)).json()["items"][0][
+            "result"
+        ] == "accepte"
+        resent = (await client.post("/api/v1/validations", headers=listener, json=batch)).json()
+        assert resent["items"][0]["result"] == "deja_recu"
+    stats = (await client.get("/api/v1/me/stats", headers=device)).json()
+    assert stats["recordingsValidated"] == 1 and stats["recordings"] == 1
+
+
+async def test_withdrawal_deletes_voices_and_revokes_token(
+    client: AsyncClient, device: dict, admin_headers: dict
+) -> None:
+    recording_id = (await _send(client, device)).json()["id"]
+    assert (
+        await client.get(f"/api/v1/admin/recordings/{recording_id}/audio", headers=admin_headers)
+    ).status_code == 200
+    assert (await client.delete("/api/v1/me", headers=device)).status_code == 204
+    assert (await client.get("/api/v1/me", headers=device)).status_code == 401
+    detail = (await client.get(f"/api/v1/admin/recordings/{recording_id}", headers=admin_headers)).json()
+    assert detail["status"] == "retire" and detail["speakerGender"] == "femme"
+    assert (
+        await client.get(f"/api/v1/admin/recordings/{recording_id}/audio", headers=admin_headers)
+    ).status_code == 404
+    export = await client.get("/api/v1/admin/exports/dataset.csv?status=retire", headers=admin_headers)
+    assert recording_id not in export.text

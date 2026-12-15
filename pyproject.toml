@@ -1,0 +1,116 @@
+[project]
+name = "kuma-api"
+version = "0.1.0"
+description = "API de KUMA — collecte de voix en langues guinéennes (application hors connexion et back-office)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # --- API web ---
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "gunicorn>=23.0",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "email-validator>=2.2",
+    "python-multipart>=0.0.12",
+    "orjson>=3.10",
+    # --- Base de données ---
+    "sqlalchemy[asyncio]>=2.0.36",
+    "asyncpg>=0.30",
+    "alembic>=1.14",
+    # --- Sécurité ---
+    "pyjwt>=2.10",
+    "pwdlib[argon2]>=0.2",
+    # --- Contenu et médias ---
+    "nh3>=0.2.18",
+    "pillow>=11.0",
+    # --- E-mails et appels sortants ---
+    "aiosmtplib>=3.0",
+    "httpx>=0.28",
+    # --- Cache et limitation de débit (optionnel en développement) ---
+    "redis>=5.2",
+    # --- Observabilité ---
+    "structlog>=24.4",
+    "prometheus-client>=0.21",
+    "tzdata>=2026.6",  # base des fuseaux horaires sous Windows (exports CSV à l'heure de Conakry)
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "pytest-cov>=6.0",
+    "aiosqlite>=0.20",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pre-commit>=4.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+# -----------------------------------------------------------------------------
+# Ruff : lint + formatage
+# -----------------------------------------------------------------------------
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "RUF", "SIM", "PL", "D"]
+ignore = [
+    "PLR0913", "PLR0917", "PLR2004", "S101", "RUF001", "RUF002", "RUF003",
+    "PLC0415",  # imports locaux volontaires (évitent les cycles)
+    "RUF012",   # constantes de classe (schémas, scénarios de test)
+    "UP046", "UP047",  # Generic/TypeVar conservés pour la lisibilité
+    "E501",     # longueur gérée par ruff format
+    "D301",     # « \f » volontaire dans les docstrings des routes (Swagger n'affiche que le texte qui précède)
+    "B008",     # Depends()/Query() en valeur par défaut : idiome FastAPI
+]
+
+# Documentation : docstrings au standard Google (PEP 257) — résumé, puis Args / Returns / Raises.
+# Les mots-clés de section restent en anglais (reconnus par les IDE), le contenu est en français.
+[tool.ruff.lint.isort]
+lines-after-imports = 2
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "PLR", "D"]
+"scripts/**" = ["S", "PLR0912", "PLR0915", "T201"]
+"migrations/**" = ["D"]
+# Valeurs par défaut de développement (bloquées en production par Settings) et libellés « token_type »
+"app/core/config.py" = ["S105"]
+"app/core/security.py" = ["S105", "S107"]
+"app/core/authentication.py" = ["S105"]
+"app/schemas/common/user.py" = ["S105"]
+
+# -----------------------------------------------------------------------------
+# Mypy : typage statique
+# -----------------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+ignore_missing_imports = true
+warn_unused_ignores = true
+strict_optional = true
+
+[tool.coverage.run]
+source = ["app"]
+# SQLAlchemy asynchrone exécute le code dans des greenlets : sans cette ligne, coverage ne voit pas les lignes
+# exécutées après un `await session...` et sous-estime la couverture (~85 % affichés au lieu de la réalité).
+concurrency = ["thread", "greenlet"]
+omit = []
+
+[tool.coverage.report]
+# Plancher de couverture (88 % au 15/12) : la CI échoue en dessous. On le remonte quand la couverture progresse.
+fail_under = 85
+show_missing = true
+skip_covered = true
+exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:"]

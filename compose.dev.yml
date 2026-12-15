@@ -1,0 +1,51 @@
+# Ce fichier sert à démarrer les dépendances de développement : PostgreSQL et Redis.
+# Lancement : `docker compose -f compose.dev.yml up -d` puis `uv run uvicorn app.main:app --reload`
+# Tout en conteneurs (API comprise) : `docker compose -f compose.dev.yml --profile api up -d --build`
+name: kuma-dev
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: kuma
+      POSTGRES_PASSWORD: kuma
+      POSTGRES_DB: kuma
+    ports: ["${POSTGRES_PORT:-5432}:5432"]
+    volumes:
+      - pgdata-dev:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kuma"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["${REDIS_PORT:-6379}:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  api:
+    profiles: ["api"]
+    build: { context: ., dockerfile: docker/Dockerfile.api }
+    environment:
+      ENVIRONMENT: development
+      POSTGRES_HOST: postgres
+      REDIS_URL: redis://redis:6379/0
+      MEDIA_ROOT: /app/media
+      RECORDINGS_ROOT: /app/storage/recordings
+      CORS_ORIGINS: '["http://localhost:3000","http://localhost:5173"]'
+    ports: ["8000:8000"]
+    volumes:
+      - media-dev:/app/media
+      - recordings-dev:/app/storage/recordings
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+volumes:
+  pgdata-dev:
+  media-dev:
+  recordings-dev:

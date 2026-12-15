@@ -1,0 +1,99 @@
+"""Ce fichier sert à initialiser la base : migrations, rôles, compte super-administrateur et les trois langues.
+
+Usage : `uv run python scripts/init_db.py` (idempotent : peut être relancé sans risque).
+Variables : ADMIN_EMAIL, ADMIN_PASSWORD (obligatoire hors développement), ADMIN_NAME.
+"""
+
+import asyncio
+import os
+import sys
+from pathlib import Path
+
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from alembic import command
+from alembic.config import Config
+
+from app.core.config import settings
+from app.core.constants import RoleName
+from app.core.security import hash_password
+from app.database.repositories.collection.language_repository import LanguageRepository
+from app.database.repositories.common.user_repository import RoleRepository, UserRepository
+from app.database.session import dispose_engine, session_scope
+
+
+ROLE_DESCRIPTIONS = {
+    RoleName.SUPER_ADMIN: "Accès complet : langues, consignes, voix, export, comptes et journal",
+    RoleName.LINGUIST: "Langues et guides vocaux, consignes, contrôle et transcription des voix",
+    RoleName.ANALYST: "Tableau de bord, écoute, contributeurs et export du jeu de données",
+}
+
+# Codes ISO 639-3 : fuf = Pular (Fouta-Djalon), sus = Soussou, emk = Malinké (maninkakan oriental)
+LANGUAGES = (
+    {"code": "fuf", "name": "Pular", "native_name": "Pulaar", "color": "#2E7D32", "sort_order": 1},
+    {"code": "sus", "name": "Soussou", "native_name": "Sosoxui", "color": "#1565C0", "sort_order": 2},
+    {"code": "emk", "name": "Malinké", "native_name": "Maninkakan", "color": "#EF6C00", "sort_order": 3},
+)
+
+DEV_ADMIN_PASSWORD = "ChangeMoi!2026"
+
+
+def admin_password(value: str | None) -> str:
+    """Choisit le mot de passe du super-administrateur initial.
+
+    Args:
+        value: contenu de ADMIN_PASSWORD (peut être absent).
+
+    Returns:
+        Le mot de passe à utiliser.
+
+    Raises:
+        SystemExit: hors développement, mot de passe absent, trop court ou égal à celui du dépôt (public).
+    """
+    if settings.ENVIRONMENT in ("development", "test"):
+        return value or DEV_ADMIN_PASSWORD
+    if not value or len(value) < settings.PASSWORD_MIN_LENGTH or value == DEV_ADMIN_PASSWORD:
+        sys.exit(
+            f"ADMIN_PASSWORD obligatoire hors développement ({settings.PASSWORD_MIN_LENGTH} caractères minimum, "
+            "différent de celui du dépôt)."
+        )
+    return value
+
+
+async def ensure_roles_and_admin() -> None:
+    """Crée les rôles, les langues et le compte super-administrateur manquants."""
+    async with session_scope() as session:
+        roles = RoleRepository(session)
+        for name, description in ROLE_DESCRIPTIONS.items():
+            if await roles.get_by_name(name) is None:
+                await roles.create(name=str(name), description=description, permission_overrides={})
+        languages = LanguageRepository(session)
+        for language in LANGUAGES:
+            if await languages.get(language["code"]) is None:
+                await languages.create(**language)
+        users = UserRepository(session)
+        email = os.environ.get("ADMIN_EMAIL", "admin@kuma.gn").lower()
+        if await users.get_by_email(email) is None:
+            password = admin_password(os.environ.get("ADMIN_PASSWORD"))
+            admin_role = await roles.get_by_name(RoleName.SUPER_ADMIN)
+            assert admin_role is not None
+            await users.create(
+                email=email,
+                full_name=os.environ.get("ADMIN_NAME", "Administrateur KUMA"),
+                hashed_password=hash_password(password),
+                role_id=admin_role.id,
+            )
+            print(f"Compte super-administrateur créé : {email}")
+    await dispose_engine()
+
+
+def main() -> None:
+    """Applique les migrations puis crée les rôles, les langues et le super-administrateur."""
+    command.upgrade(Config(str(Path(__file__).resolve().parents[1] / "alembic.ini")), "head")
+    asyncio.run(ensure_roles_and_admin())
+    print("Base de données initialisée.")
+
+
+if __name__ == "__main__":
+    main()
