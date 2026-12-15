@@ -41,8 +41,11 @@ class PromptOut(TaskOut):
 
     text_native: str | None
     text_fr: str | None
-    target_recordings: int
-    recordings_count: int
+    target_recordings: int = Field(description="Objectif : nombre de voix validées visées pour cette consigne.")
+    recordings_count: int = Field(description="Voix reçues (validées, en attente ou rejetées).")
+    validated_count: int = Field(
+        description="Voix validées (statut valide) : c'est ce nombre qui est comparé à l'objectif."
+    )
     status: ContentStatus
     created_at: datetime
     updated_at: datetime

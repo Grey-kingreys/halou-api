@@ -36,7 +36,9 @@ Le nom de chaque langue est dit par un audio obligatoire (`nameAudioUrl`, aussi 
 1. `GET /api/v1/tasks?limit=20` dès qu'il y a du réseau : garder les consignes et télécharger leur `audioUrl` /
    `imageUrl`. Derrière chaque image se cache un mot et une phrase en français (`wordFr`, ex. « chaise », et
    `sentenceFr`, ex. « Une chaise en bois. »), `null` pour les autres consignes. Ils servent d'étiquettes au jeu de
-   données : l'application peut les garder, la voix y est liée par `promptId`.
+   données : l'application peut les garder, la voix y est liée par `promptId`. L'objectif d'une consigne se compte en
+   voix **validées** (`validatedCount` côté back-office), pas en voix reçues : une consigne dont l'objectif est
+   atteint passe en dernier dans la liste.
 2. Pour chaque consigne : jouer l'audio → gros bouton micro → réécouter → « envoyer » ou « recommencer ».
 3. Créer **l'identifiant sur le téléphone** (UUID v4) et mettre l'enregistrement en file locale.
 4. Dès que le réseau revient, envoyer la file :
@@ -152,8 +154,8 @@ POST /api/v1/me/challenger/confirm
 ```
 
 - Rien n'est crédité à l'envoi : une voix qui passe à `valide` (3 « oui » de personnes différentes, ou un
-  linguiste) rapporte **10 points à son auteur** et **2 points à chaque personne qui a donné son avis** dessus.
-  Une voix ne crédite jamais deux fois la même personne.
+  linguiste) rapporte **10 points à son auteur** et **2 points à chaque personne qui l'a jugée correcte** (vote « oui » ; un « non » ne
+  rapporte rien, même si la voix est finalement validée). Une voix ne crédite jamais deux fois la même personne.
 - Un téléphone sans compte a des points **en attente** (`pendingPoints`). Dès qu'il passe Challenger, ils
   deviennent **confirmés** (`confirmedPoints`) et `pendingPoints` retombe à 0. Pour un Challenger, le total réunit
   tous les téléphones du compte. Hors connexion, l'application affiche « en attente » jusqu'à la réponse du serveur.

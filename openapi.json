@@ -7633,11 +7633,18 @@
           },
           "targetRecordings": {
             "type": "integer",
-            "title": "Targetrecordings"
+            "title": "Targetrecordings",
+            "description": "Objectif : nombre de voix validées visées pour cette consigne."
           },
           "recordingsCount": {
             "type": "integer",
-            "title": "Recordingscount"
+            "title": "Recordingscount",
+            "description": "Voix reçues (validées, en attente ou rejetées)."
+          },
+          "validatedCount": {
+            "type": "integer",
+            "title": "Validatedcount",
+            "description": "Voix validées (statut valide) : c'est ce nombre qui est comparé à l'objectif."
           },
           "status": {
             "$ref": "#/components/schemas/ContentStatus"
@@ -7664,6 +7671,7 @@
           "textFr",
           "targetRecordings",
           "recordingsCount",
+          "validatedCount",
           "status",
           "createdAt",
           "updatedAt"

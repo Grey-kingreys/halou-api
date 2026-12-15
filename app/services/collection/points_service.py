@@ -2,7 +2,7 @@
 
 Règles :
 - Les points ne sont crédités qu'à la validation d'une voix (par 3 avis concordants ou par un linguiste) :
-  10 points à son auteur, 2 points à chaque personne qui l'a écoutée et a donné son avis.
+  10 points à son auteur, 2 points à chaque personne qui l'a jugée correcte (vote « oui » ; un « non » ne rapporte rien).
 - Une ligne de points est unique par voix, personne et origine : valider deux fois ne crédite pas deux fois.
 - Les points d'un téléphone sans compte sont « en attente » ; ils deviennent « confirmés » dès que le téléphone
   est rattaché à un compte Challenger. Pour un compte, le total réunit tous ses téléphones.
@@ -50,7 +50,7 @@ class PointsService:
                 kind=PointKind.RECORDING,
                 points=settings.POINTS_PER_VALIDATED_RECORDING,
             )
-        for listener_id in await ValidationRepository(self.session).listener_ids(recording.id):
+        for listener_id in await ValidationRepository(self.session).yes_listener_ids(recording.id):
             if (listener_id, PointKind.LISTENING) not in already:
                 await self.points.create(
                     contributor_id=listener_id,

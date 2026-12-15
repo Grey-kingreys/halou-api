@@ -50,6 +50,8 @@ uv run uvicorn app.main:app --reload --port 4100
   déjà en base.
 - Validation : une voix est validée quand 3 personnes différentes l'ont jugée correcte (`VALIDATION_VOTES_REQUIRED`,
   3 par défaut) ; elle entre alors dans le jeu de données (tableau de bord et export CSV).
+- Quota d'une consigne : l'objectif `targetRecordings` se compte en voix validées (`validatedCount`), pas en voix reçues ; une voix rejetée par un linguiste sort du compte.
+- Points de vote : seuls les auditeurs qui ont voté « oui » reçoivent les 2 points d'une voix validée, un « non » ne rapporte rien ; l'auteur garde ses 10 points.
 - CORS : origines autorisées dans `CORS_ORIGINS` (web 4101 et PWA 4102 par défaut).
 - Contrat : `uv run python scripts/export_openapi.py` régénère `openapi.json`, source des types du web et de la PWA.
 

@@ -1,10 +1,11 @@
 """Ce fichier sert à définir les consignes : ce que l'application demande de dire, sans rien à lire."""
 
-from sqlalchemy import ForeignKey, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import ForeignKey, Integer, String, Text, func, select
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 
-from app.core.constants import ContentStatus
+from app.core.constants import ContentStatus, RecordingStatus
 from app.database.base import Base, TimestampMixin, new_id
+from app.database.models.collection.recording import Recording
 
 
 class Prompt(TimestampMixin, Base):
@@ -25,7 +26,16 @@ class Prompt(TimestampMixin, Base):
     word_fr: Mapped[str | None] = mapped_column(String(80))
     sentence_fr: Mapped[str | None] = mapped_column(Text)
     target_recordings: Mapped[int] = mapped_column(Integer, default=50)  # voix différentes visées
-    recordings_count: Mapped[int] = mapped_column(Integer, default=0)
+    recordings_count: Mapped[int] = mapped_column(Integer, default=0)  # voix reçues, validées ou non
+    # Voices in status "valide" on this prompt (D45): the quota target_recordings counts these, not received voices.
+    # Computed, so a voice rejected by a linguist or withdrawn leaves the count with no counter to keep in sync.
+    validated_count: Mapped[int] = column_property(
+        select(func.count(Recording.id))
+        .where(Recording.prompt_id == id, Recording.status == RecordingStatus.VALIDATED)
+        .correlate_except(Recording)
+        .scalar_subquery(),
+        deferred=False,
+    )
     status: Mapped[str] = mapped_column(String(20), default=ContentStatus.DRAFT, index=True)
     created_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     updated_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

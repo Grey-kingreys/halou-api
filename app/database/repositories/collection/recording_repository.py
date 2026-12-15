@@ -5,7 +5,7 @@ from typing import Any
 
 from sqlalchemy import Select, func, select, update
 
-from app.core.constants import RecordingStatus
+from app.core.constants import RecordingStatus, Vote
 from app.database.models.collection.recording import Recording, Validation
 from app.database.repositories.base import BaseRepository
 
@@ -103,9 +103,11 @@ class ValidationRepository(BaseRepository[Validation]):
         stmt = select(Validation.id).where(Validation.id.in_(ids), Validation.contributor_id == contributor_id)
         return list((await self.session.execute(stmt)).scalars().all())
 
-    async def listener_ids(self, recording_id: str) -> list[str]:
-        """Auditeurs qui ont donné leur avis sur cet enregistrement."""
-        stmt = select(Validation.contributor_id).where(Validation.recording_id == recording_id)
+    async def yes_listener_ids(self, recording_id: str) -> list[str]:
+        """Auditeurs qui ont jugé cet enregistrement correct (vote « oui »)."""
+        stmt = select(Validation.contributor_id).where(
+            Validation.recording_id == recording_id, Validation.vote == Vote.YES
+        )
         return list((await self.session.execute(stmt)).scalars().all())
 
     async def count_by_contributor(self, contributor_id: str) -> int:

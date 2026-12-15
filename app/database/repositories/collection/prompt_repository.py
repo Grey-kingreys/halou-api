@@ -1,6 +1,7 @@
 """Ce fichier sert à lire et écrire les consignes, et à choisir les prochaines à enregistrer."""
 
 from collections.abc import Sequence
+from typing import Any
 
 from sqlalchemy import Select, func, or_, select
 
@@ -15,6 +16,18 @@ class PromptRepository(BaseRepository[Prompt]):
 
     model = Prompt
     label = "Consigne"
+
+    async def create(self, **data: Any) -> Prompt:
+        """Crée une consigne et charge son compteur calculé (sinon sa lecture ferait une requête hors contexte async)."""
+        prompt = await super().create(**data)
+        await self.session.refresh(prompt, ["validated_count"])
+        return prompt
+
+    async def update(self, entity: Prompt, **changes: Any) -> Prompt:
+        """Modifie une consigne et recharge son compteur calculé (périmé après l'écriture)."""
+        prompt = await super().update(entity, **changes)
+        await self.session.refresh(prompt, ["validated_count"])
+        return prompt
 
     def admin_query(
         self,
@@ -39,7 +52,8 @@ class PromptRepository(BaseRepository[Prompt]):
     async def next_tasks(self, *, language_code: str, contributor_id: str, limit: int) -> Sequence[Prompt]:
         """Consignes publiées à enregistrer : jamais deux fois par la même personne, les moins fournies d'abord.
 
-        Une consigne qui a atteint son objectif reste proposée en dernier recours (plus de voix = mieux).
+        L'objectif se compte en voix validées (D45) : une consigne dont l'objectif est atteint reste proposée en
+        dernier recours (plus de voix = mieux). Une voix reçue mais pas encore validée ne compte pas.
         """
         already = select(Recording.prompt_id).where(
             Recording.contributor_id == contributor_id, Recording.prompt_id.is_not(None)
@@ -51,7 +65,12 @@ class PromptRepository(BaseRepository[Prompt]):
                 Prompt.status == ContentStatus.PUBLISHED,
                 Prompt.id.not_in(already),
             )
-            .order_by((Prompt.recordings_count >= Prompt.target_recordings), Prompt.recordings_count, func.random())
+            .order_by(
+                (Prompt.validated_count >= Prompt.target_recordings),
+                Prompt.validated_count,
+                Prompt.recordings_count,
+                func.random(),
+            )
             .limit(limit)
         )
         return (await self.session.execute(stmt)).scalars().all()
