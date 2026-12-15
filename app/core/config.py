@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     # --- Application -------------------------------------------------------
-    APP_NAME: str = "Kumakaan API"
+    APP_NAME: str = "Koumakaan API"
     ENVIRONMENT: Literal["development", "staging", "production", "test"] = "development"
     DEBUG: bool = False
     API_V1_PREFIX: str = "/api/v1"
@@ -87,7 +87,7 @@ class Settings(BaseSettings):
     SMTP_USERNAME: str = ""
     SMTP_PASSWORD: str = ""
     SMTP_STARTTLS: bool = False
-    SMTP_FROM: str = "Kumakaan <no-reply@kumakaan.gn>"
+    SMTP_FROM: str = "Koumakaan <no-reply@kumakaan.gn>"
 
     # --- Observabilité -----------------------------------------------------
     LOG_LEVEL: str = "INFO"

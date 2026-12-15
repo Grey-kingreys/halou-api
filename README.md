@@ -1,4 +1,4 @@
-# Kumakaan API : La voix de nos langues
+# Koumakaan API : La voix de nos langues
 
 API de collecte de voix en **Pular, Soussou et Malinké**, conçue pour des personnes qui ne savent ni lire ni
 écrire, sur des téléphones simples et un réseau intermittent.

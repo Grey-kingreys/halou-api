@@ -101,8 +101,8 @@ class ChallengerService:
         if channel == VerificationChannel.EMAIL:
             await send_email(
                 target,
-                f"Votre code Kumakaan : {code}",
-                f"Votre code de confirmation Kumakaan est {code}.\n"
+                f"Votre code Koumakaan : {code}",
+                f"Votre code de confirmation Koumakaan est {code}.\n"
                 f"Il est valable {minutes} minutes. Si vous n'avez rien demandé, ignorez ce message.\n",
             )
             masked = mask_email(target)

@@ -14,7 +14,7 @@ from app.observability.metrics import render_metrics
 
 
 API_DESCRIPTION = """
-API de **Kumakaan : La voix de nos langues** : collecte de voix en Pular, Soussou et Malinké, pensée pour des
+API de **Koumakaan : La voix de nos langues** : collecte de voix en Pular, Soussou et Malinké, pensée pour des
 personnes qui ne savent ni lire ni écrire, sur des téléphones simples et un réseau intermittent.
 
 * **Application** (sans compte) : paquet vocal hors connexion, inscription par icônes et consentement vocal,

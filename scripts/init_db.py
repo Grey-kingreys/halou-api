@@ -93,7 +93,7 @@ async def ensure_roles_and_admin() -> None:
             assert admin_role is not None
             await users.create(
                 email=email,
-                full_name=os.environ.get("ADMIN_NAME", "Administrateur Kumakaan"),
+                full_name=os.environ.get("ADMIN_NAME", "Administrateur Koumakaan"),
                 hashed_password=hash_password(password),
                 role_id=admin_role.id,
             )

@@ -85,7 +85,7 @@ async def test_email_code_is_sent_and_confirmation_switches_to_challenger(
     body = requested.json()
     assert body["channel"] == "email" and body["targetMasked"] == "a***@kumakaan.gn"
     assert body["expiresInSeconds"] == 600 and body["devCode"] is None
-    assert outbox[0]["to"] == "amadou@kumakaan.gn" and "Kumakaan" in outbox[0]["subject"]
+    assert outbox[0]["to"] == "amadou@kumakaan.gn" and "Koumakaan" in outbox[0]["subject"]
 
     confirmed = await client.post(
         CONFIRM_URL, headers=device, json={"email": "amadou@kumakaan.gn", "code": last_code(outbox)}
