@@ -1,6 +1,6 @@
-# Halou API
+# Kumakaan API
 
-API NestJS de Halou, l'application de collecte vocale en pular, soussou et malinké. Elle sert deux clients :
+API NestJS de Kumakaan, l'application de collecte vocale en pular, soussou et malinké. Elle sert deux clients :
 
 - l'app mobile Flutter des contributeurs (hors connexion d'abord) ;
 - la plateforme web Next.js des administrateurs et collaborateurs.

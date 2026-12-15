@@ -6,7 +6,7 @@ export class AdminUserDto {
   @ApiProperty({ format: 'uuid' })
   id: string;
 
-  @ApiProperty({ example: 'admin@halou.local' })
+  @ApiProperty({ example: 'admin@kumakaan.local' })
   email: string;
 
   @ApiProperty({ enum: AdminRole, enumName: 'AdminRole' })

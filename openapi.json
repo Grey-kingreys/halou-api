@@ -1387,7 +1387,7 @@
     }
   },
   "info": {
-    "title": "Halou API",
+    "title": "Kumakaan API",
     "description": "Voice collection in Pular, Soussou and Malinke. Used by the Flutter mobile app (contributors) and the Next.js web platform (admins and collaborators).",
     "version": "1.0.0",
     "contact": {}
@@ -1480,7 +1480,7 @@
         "properties": {
           "email": {
             "type": "string",
-            "example": "admin@halou.local"
+            "example": "admin@kumakaan.local"
           },
           "password": {
             "type": "string",
@@ -1509,7 +1509,7 @@
           },
           "email": {
             "type": "string",
-            "example": "admin@halou.local"
+            "example": "admin@kumakaan.local"
           },
           "role": {
             "allOf": [

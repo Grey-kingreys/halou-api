@@ -1,21 +1,21 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: halou-postgres
+    container_name: kumakaan-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: halou
-      POSTGRES_PASSWORD: halou
-      POSTGRES_DB: halou
+      POSTGRES_USER: kumakaan
+      POSTGRES_PASSWORD: kumakaan
+      POSTGRES_DB: kumakaan
     ports:
       - '5432:5432'
     volumes:
-      - halou-postgres-data:/var/lib/postgresql/data
+      - kumakaan-postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U halou -d halou']
+      test: ['CMD-SHELL', 'pg_isready -U kumakaan -d kumakaan']
       interval: 5s
       timeout: 5s
       retries: 10
 
 volumes:
-  halou-postgres-data:
+  kumakaan-postgres-data:

@@ -1,4 +1,4 @@
-// Halou data model.
+// Kumakaan data model.
 // Tables mirror docs/fonctionnalites.md, section 4. Objects created on the phone
 // (contributor, recording, validation) use a client-generated UUID as primary key
 // so that a replayed upload or sync never creates a duplicate.
