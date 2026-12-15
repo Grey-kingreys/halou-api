@@ -1,0 +1,362 @@
+// Halou data model.
+// Tables mirror docs/fonctionnalites.md, section 4. Objects created on the phone
+// (contributor, recording, validation) use a client-generated UUID as primary key
+// so that a replayed upload or sync never creates a duplicate.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "cjs"
+  // Extensionless relative imports, so that ts-jest and ts-node (seed,
+  // OpenAPI export) resolve the generated TypeScript files directly.
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum Language {
+  PULAR
+  SOUSSOU
+  MALINKE
+}
+
+enum Gender {
+  FEMALE
+  MALE
+}
+
+enum AgeRange {
+  AGE_18_24
+  AGE_25_34
+  AGE_35_49
+  AGE_50_PLUS
+}
+
+enum PromptType {
+  TEXT
+  IMAGE
+}
+
+enum Theme {
+  HEALTH
+  MARKET
+  TRANSPORT
+  AGRICULTURE
+}
+
+enum PromptStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+enum AssignmentStatus {
+  RESERVED
+  RETURNED
+  EXPIRED
+}
+
+enum RecordingStatus {
+  RECEIVED
+  VALIDATED
+  REJECTED
+}
+
+enum RejectionReason {
+  NOISE
+  WRONG_SENTENCE
+  CUT
+}
+
+enum RewardStatus {
+  PENDING
+  CONFIRMED
+}
+
+enum RewardEventType {
+  RECORDING_VALIDATED
+  VALIDATION_DONE
+  STREAK_BONUS
+}
+
+enum RedemptionStatus {
+  REQUESTED
+  FULFILLED
+  CANCELLED
+}
+
+enum AdminRole {
+  ADMIN
+  COLLABORATOR
+}
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  CLOSED
+}
+
+enum ModerationTargetType {
+  RECORDING
+  CONTRIBUTOR
+}
+
+enum ModerationFlagStatus {
+  OPEN
+  RESOLVED
+}
+
+// ---------------------------------------------------------------------------
+// Contributors (mobile app)
+// ---------------------------------------------------------------------------
+
+model Contributor {
+  /// UUID generated on the phone (MOB-03).
+  id             String   @id @db.Uuid
+  language       Language
+  region         String
+  ageRange       AgeRange
+  gender         Gender
+  consentVersion String
+  consentedAt    DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  assignments  Assignment[]
+  recordings   Recording[]
+  validations  Validation[]
+  rewardEvents RewardEvent[]
+  redemptions  Redemption[]
+  flags        ModerationFlag[]
+
+  // Stats filters (WEB-02).
+  @@index([language])
+  @@index([region])
+  @@index([gender])
+  @@index([ageRange])
+  @@map("contributor")
+}
+
+// ---------------------------------------------------------------------------
+// Missions
+// ---------------------------------------------------------------------------
+
+model Prompt {
+  id               String       @id @default(uuid()) @db.Uuid
+  type             PromptType
+  theme            Theme
+  /// French sentence to say, for TEXT missions.
+  text             String?
+  /// Storage key of the image to describe, for IMAGE missions.
+  imageKey         String?
+  /// Target number of voices for each language (API-01, 5 in the demo).
+  quotaPerLanguage Int          @default(5)
+  status           PromptStatus @default(ACTIVE)
+  campaignId       String?      @db.Uuid
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  campaign    Campaign?                @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  progress    PromptLanguageProgress[]
+  assignments Assignment[]
+  recordings  Recording[]
+
+  @@index([status])
+  @@index([theme])
+  @@map("prompt")
+}
+
+/// Quota counter of a mission for one language (API-01).
+/// TODO(API-01): decide which event increments `count` (batch reserved,
+/// recording received or recording validated) and whether an expired
+/// reservation gives the slot back.
+model PromptLanguageProgress {
+  promptId String   @db.Uuid
+  language Language
+  count    Int      @default(0)
+
+  prompt Prompt @relation(fields: [promptId], references: [id], onDelete: Cascade)
+
+  @@id([promptId, language])
+  @@index([language, count])
+  @@map("prompt_language_progress")
+}
+
+model Assignment {
+  id            String           @id @default(uuid()) @db.Uuid
+  contributorId String           @db.Uuid
+  promptId      String           @db.Uuid
+  language      Language
+  status        AssignmentStatus @default(RESERVED)
+  reservedAt    DateTime         @default(now())
+  /// End of the reservation (API-03, 48 hours in the demo).
+  expiresAt     DateTime
+
+  contributor Contributor @relation(fields: [contributorId], references: [id], onDelete: Cascade)
+  prompt      Prompt      @relation(fields: [promptId], references: [id], onDelete: Cascade)
+
+  // A contributor never receives the same mission twice (API-02).
+  @@unique([contributorId, promptId])
+  @@index([status, expiresAt])
+  @@map("assignment")
+}
+
+// ---------------------------------------------------------------------------
+// Recordings and cross validation
+// ---------------------------------------------------------------------------
+
+model Recording {
+  /// UUID generated on the phone (MOB-10), makes the upload idempotent (API-06).
+  id            String          @id @db.Uuid
+  contributorId String          @db.Uuid
+  promptId      String          @db.Uuid
+  language      Language
+  storageKey    String
+  mimeType      String
+  sizeBytes     Int
+  durationMs    Int
+  /// Average loudness measured on the phone, in dBFS.
+  loudnessDb    Float?
+  status        RecordingStatus @default(RECEIVED)
+  recordedAt    DateTime
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  contributor  Contributor      @relation(fields: [contributorId], references: [id], onDelete: Restrict)
+  prompt       Prompt           @relation(fields: [promptId], references: [id], onDelete: Restrict)
+  validations  Validation[]
+  rewardEvents RewardEvent[]
+  flags        ModerationFlag[]
+
+  @@index([contributorId])
+  @@index([promptId])
+  // Validation queue and stats filters (WEB-02).
+  @@index([language, status])
+  @@index([status])
+  @@map("recording")
+}
+
+model Validation {
+  /// UUID generated on the phone, makes the vote idempotent (API-07).
+  id              String           @id @db.Uuid
+  recordingId     String           @db.Uuid
+  validatorId     String           @db.Uuid
+  isApproved      Boolean
+  rejectionReason RejectionReason?
+  createdAt       DateTime         @default(now())
+
+  recording    Recording     @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+  validator    Contributor   @relation(fields: [validatorId], references: [id], onDelete: Cascade)
+  rewardEvents RewardEvent[]
+
+  // One vote per contributor and recording (MOB-11).
+  // TODO(API-08): a contributor never votes on their own recording; enforced in
+  // the service, not expressible as a database constraint.
+  @@unique([recordingId, validatorId])
+  @@index([validatorId])
+  @@map("validation")
+}
+
+// ---------------------------------------------------------------------------
+// Rewards
+// ---------------------------------------------------------------------------
+
+model RewardEvent {
+  id            String          @id @default(uuid()) @db.Uuid
+  contributorId String          @db.Uuid
+  type          RewardEventType
+  points        Int
+  status        RewardStatus    @default(PENDING)
+  recordingId   String?         @db.Uuid
+  validationId  String?         @db.Uuid
+  createdAt     DateTime        @default(now())
+  confirmedAt   DateTime?
+
+  contributor Contributor @relation(fields: [contributorId], references: [id], onDelete: Cascade)
+  recording   Recording?  @relation(fields: [recordingId], references: [id], onDelete: SetNull)
+  validation  Validation? @relation(fields: [validationId], references: [id], onDelete: SetNull)
+
+  @@index([contributorId, status])
+  @@map("reward_event")
+}
+
+/// Points exchange (MOB-17, API-10). Bonus: table only, no module yet.
+model Redemption {
+  id            String           @id @default(uuid()) @db.Uuid
+  contributorId String           @db.Uuid
+  offer         String
+  points        Int
+  /// Asked only when the contributor redeems points (MOB-17).
+  phoneNumber   String
+  status        RedemptionStatus @default(REQUESTED)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  contributor Contributor @relation(fields: [contributorId], references: [id], onDelete: Cascade)
+
+  @@index([contributorId])
+  @@map("redemption")
+}
+
+// ---------------------------------------------------------------------------
+// Web platform (server only)
+// ---------------------------------------------------------------------------
+
+model AdminUser {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique
+  passwordHash String
+  role         AdminRole
+  displayName  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  campaigns Campaign[]
+
+  @@map("admin_user")
+}
+
+/// Collaborator campaign (WEB-07, API-13). Mockup: table only, no module yet.
+model Campaign {
+  id             String         @id @default(uuid()) @db.Uuid
+  collaboratorId String         @db.Uuid
+  title          String
+  language       Language
+  theme          Theme?
+  targetHours    Float
+  /// Budget that funds the rewards, in Guinean francs.
+  budget         Int?
+  status         CampaignStatus @default(DRAFT)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  collaborator AdminUser @relation(fields: [collaboratorId], references: [id], onDelete: Restrict)
+  prompts      Prompt[]
+
+  @@map("campaign")
+}
+
+/// Moderation and fraud flag (WEB-05). Bonus: table only, no module yet.
+model ModerationFlag {
+  id            String               @id @default(uuid()) @db.Uuid
+  targetType    ModerationTargetType
+  recordingId   String?              @db.Uuid
+  contributorId String?              @db.Uuid
+  reason        String
+  status        ModerationFlagStatus @default(OPEN)
+  createdAt     DateTime             @default(now())
+  resolvedAt    DateTime?
+
+  recording   Recording?   @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+  contributor Contributor? @relation(fields: [contributorId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("moderation_flag")
+}
