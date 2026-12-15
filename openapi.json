@@ -1821,7 +1821,7 @@
           "Administration : Tableau de bord"
         ],
         "summary": "Get Dashboard",
-        "description": "Heures collectées et validées par langue, et équilibre des voix (genre, âge, région).",
+        "description": "Heures collectées et validées par langue, et équilibre des voix (genre, âge, région).\n\n`breakdowns` donne aussi, par région, genre, tranche d'âge et parcours (simple ou challenger), le nombre de voix\net les heures collectées et validées. Les voix retirées sont exclues.",
         "operationId": "get_dashboard_api_v1_admin_dashboard_get",
         "responses": {
           "200": {
@@ -5813,6 +5813,83 @@
         ],
         "title": "Body_upload_recording_api_v1_recordings_post"
       },
+      "BreakdownRow": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Valeur brute (« inconnu » si non dite)."
+          },
+          "recordings": {
+            "type": "integer",
+            "title": "Recordings"
+          },
+          "recordingsValidated": {
+            "type": "integer",
+            "title": "Recordingsvalidated"
+          },
+          "hoursRecorded": {
+            "type": "number",
+            "title": "Hoursrecorded"
+          },
+          "hoursValidated": {
+            "type": "number",
+            "title": "Hoursvalidated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "recordings",
+          "recordingsValidated",
+          "hoursRecorded",
+          "hoursValidated"
+        ],
+        "title": "BreakdownRow",
+        "description": "Volumes d'une valeur (une région, un genre, une tranche d'âge ou un parcours)."
+      },
+      "Breakdowns": {
+        "properties": {
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/BreakdownRow"
+            },
+            "type": "array",
+            "title": "Regions"
+          },
+          "genders": {
+            "items": {
+              "$ref": "#/components/schemas/BreakdownRow"
+            },
+            "type": "array",
+            "title": "Genders"
+          },
+          "ageRanges": {
+            "items": {
+              "$ref": "#/components/schemas/BreakdownRow"
+            },
+            "type": "array",
+            "title": "Ageranges"
+          },
+          "modes": {
+            "items": {
+              "$ref": "#/components/schemas/BreakdownRow"
+            },
+            "type": "array",
+            "title": "Modes",
+            "description": "Parcours du contributeur de la voix : « challenger » si son téléphone est rattaché à un compte (contributors.account_id), sinon « simple »."
+          }
+        },
+        "type": "object",
+        "required": [
+          "regions",
+          "genders",
+          "ageRanges",
+          "modes"
+        ],
+        "title": "Breakdowns",
+        "description": "Volumes par région, genre, tranche d'âge et parcours, triés par clé."
+      },
       "ChallengerConfirmIn": {
         "properties": {
           "phone": {
@@ -6547,6 +6624,10 @@
             },
             "type": "object",
             "title": "Byregion"
+          },
+          "breakdowns": {
+            "$ref": "#/components/schemas/Breakdowns",
+            "description": "Enregistrements et heures (collectées, validées) par ligne."
           }
         },
         "type": "object",
@@ -6562,7 +6643,8 @@
           "languages",
           "byGender",
           "byAgeRange",
-          "byRegion"
+          "byRegion",
+          "breakdowns"
         ],
         "title": "DashboardOut",
         "description": "Vue d'ensemble : volumes et équilibre des voix (âge, genre, région)."

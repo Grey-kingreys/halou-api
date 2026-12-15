@@ -21,7 +21,11 @@ router = APIRouter(tags=["Administration : Tableau de bord"], responses=error_re
 async def get_dashboard(
     _: Annotated[AuthenticatedUser, Depends(require(Permission.DASHBOARD_READ))], session: DbSession
 ) -> dict:
-    """Heures collectées et validées par langue, et équilibre des voix (genre, âge, région)."""
+    """Heures collectées et validées par langue, et équilibre des voix (genre, âge, région).
+
+    `breakdowns` donne aussi, par région, genre, tranche d'âge et parcours (simple ou challenger), le nombre de voix
+    et les heures collectées et validées. Les voix retirées sont exclues.
+    """
     return await DashboardService(session).dashboard()
 
 

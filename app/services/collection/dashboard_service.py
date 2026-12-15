@@ -54,6 +54,32 @@ class DashboardService:
                 counts[value or "inconnu"] += n
             return dict(sorted(counts.items()))
 
+        def rows(totals: list[tuple]) -> list[dict]:
+            acc: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+            for value, status, n, ms in totals:
+                row = acc[str(value or "inconnu")]
+                row["recordings"] += n
+                row["ms"] += ms
+                if status == RecordingStatus.VALIDATED:
+                    row["validated"] += n
+                    row["validated_ms"] += ms
+            return [
+                {
+                    "key": key,
+                    "recordings": v["recordings"],
+                    "recordings_validated": v["validated"],
+                    "hours_recorded": _hours(v["ms"]),
+                    "hours_validated": _hours(v["validated_ms"]),
+                }
+                for key, v in sorted(acc.items())
+            ]
+
+        breakdowns = {
+            "regions": rows(await self.recordings.totals_by(Recording.speaker_region)),
+            "genders": rows(await self.recordings.totals_by(Recording.speaker_gender)),
+            "age_ranges": rows(await self.recordings.totals_by(Recording.speaker_age_range)),
+            "modes": rows(await self.recordings.totals_by_mode()),
+        }
         contributors = await ContributorRepository(self.session).count_by_language()
         published = await PromptRepository(self.session).count_published()
         languages = await LanguageRepository(self.session).list_ordered(active_only=False)
@@ -82,6 +108,7 @@ class DashboardService:
             "by_gender": await breakdown(Recording.speaker_gender),
             "by_age_range": await breakdown(Recording.speaker_age_range),
             "by_region": await breakdown(Recording.speaker_region),
+            "breakdowns": breakdowns,
         }
 
     async def export_manifest(

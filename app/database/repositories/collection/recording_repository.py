@@ -3,9 +3,10 @@
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import Select, func, select, update
+from sqlalchemy import Select, case, func, select, update
 
-from app.core.constants import RecordingStatus, Vote
+from app.core.constants import ContributorMode, RecordingStatus, Vote
+from app.database.models.collection.contributor import Contributor
 from app.database.models.collection.recording import Recording, Validation
 from app.database.repositories.base import BaseRepository
 
@@ -73,6 +74,17 @@ class RecordingRepository(BaseRepository[Recording]):
         if exclude_withdrawn:
             stmt = stmt.where(Recording.status != RecordingStatus.WITHDRAWN)
         stmt = stmt.group_by(column, Recording.status)
+        return [(value, status, int(n), int(ms)) for value, status, n, ms in (await self.session.execute(stmt)).all()]
+
+    async def totals_by_mode(self) -> list[tuple[Any, str, int, int]]:
+        """Comme `totals_by`, groupé par parcours du contributeur (challenger si son téléphone a un compte, sinon simple)."""
+        mode = case((Contributor.account_id.is_not(None), ContributorMode.CHALLENGER), else_=ContributorMode.SIMPLE)
+        stmt = (
+            select(mode, Recording.status, func.count(), func.coalesce(func.sum(Recording.duration_ms), 0))
+            .join(Contributor, Contributor.id == Recording.contributor_id)
+            .where(Recording.status != RecordingStatus.WITHDRAWN)
+            .group_by(mode, Recording.status)
+        )
         return [(value, status, int(n), int(ms)) for value, status, n, ms in (await self.session.execute(stmt)).all()]
 
     async def export_rows(self, *, language_code: str | None, status: str) -> Sequence[Recording]:

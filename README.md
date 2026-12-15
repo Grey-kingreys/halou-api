@@ -52,6 +52,7 @@ uv run uvicorn app.main:app --reload --port 4100
   3 par défaut) ; elle entre alors dans le jeu de données (tableau de bord et export CSV).
 - Quota d'une consigne : l'objectif `targetRecordings` se compte en voix validées (`validatedCount`), pas en voix reçues ; une voix rejetée par un linguiste sort du compte.
 - Points de vote : seuls les auditeurs qui ont voté « oui » reçoivent les 2 points d'une voix validée, un « non » ne rapporte rien ; l'auteur garde ses 10 points.
+- Tableau de bord : `GET /admin/dashboard` donne en plus `breakdowns` (régions, genres, tranches d'âge, parcours simple ou Challenger) avec voix, heures collectées et heures validées par ligne.
 - CORS : origines autorisées dans `CORS_ORIGINS` (web 4101 et PWA 4102 par défaut).
 - Contrat : `uv run python scripts/export_openapi.py` régénère `openapi.json`, source des types du web et de la PWA.
 

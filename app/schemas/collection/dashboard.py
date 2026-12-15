@@ -18,6 +18,28 @@ class LanguageStats(ORMModel):
     prompts_published: int
 
 
+class BreakdownRow(ORMModel):
+    """Volumes d'une valeur (une région, un genre, une tranche d'âge ou un parcours)."""
+
+    key: str = Field(description="Valeur brute (« inconnu » si non dite).")
+    recordings: int
+    recordings_validated: int
+    hours_recorded: float
+    hours_validated: float
+
+
+class Breakdowns(ORMModel):
+    """Volumes par région, genre, tranche d'âge et parcours, triés par clé."""
+
+    regions: list[BreakdownRow]
+    genders: list[BreakdownRow]
+    age_ranges: list[BreakdownRow]
+    modes: list[BreakdownRow] = Field(
+        description="Parcours du contributeur de la voix : « challenger » si son téléphone est rattaché à un compte "
+        "(contributors.account_id), sinon « simple »."
+    )
+
+
 class DashboardOut(ORMModel):
     """Vue d'ensemble : volumes et équilibre des voix (âge, genre, région)."""
 
@@ -33,3 +55,4 @@ class DashboardOut(ORMModel):
     by_gender: dict[str, int] = Field(description="Enregistrements par genre du locuteur (« inconnu » si non dit).")
     by_age_range: dict[str, int]
     by_region: dict[str, int]
+    breakdowns: Breakdowns = Field(description="Enregistrements et heures (collectées, validées) par ligne.")
