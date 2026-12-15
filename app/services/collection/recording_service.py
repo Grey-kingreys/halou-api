@@ -26,6 +26,7 @@ from app.database.repositories.collection.recording_repository import RecordingR
 from app.observability.metrics import RECORDINGS_TOTAL, VALIDATIONS_TOTAL
 from app.schemas.collection.recording import RecordingReview, ValidationIn
 from app.services.collection.language_service import LanguageService
+from app.services.collection.points_service import PointsService
 from app.services.common.audit_service import AuditService
 
 
@@ -207,8 +208,11 @@ class RecordingService:
             recording.votes_yes += 1
         else:
             recording.votes_no += 1
+        was_validated = recording.status == RecordingStatus.VALIDATED
         self._apply_consensus(recording)
         await self.session.flush()
+        if recording.status == RecordingStatus.VALIDATED and not was_validated:
+            await PointsService(self.session).award_for_validated(recording)
         return SyncResult.ACCEPTED, None
 
     @staticmethod
@@ -239,6 +243,8 @@ class RecordingService:
             changes["reviewed_at"] = utcnow() if changes["status"] != RecordingStatus.PENDING else None
             changes["reviewed_by_id"] = user.id if changes["status"] != RecordingStatus.PENDING else None
         await self.recordings.update(recording, **changes)
+        if recording.status == RecordingStatus.VALIDATED:
+            await PointsService(self.session).award_for_validated(recording)
         await AuditService(self.session).log(
             actor=user.full_name,
             actor_id=user.id,

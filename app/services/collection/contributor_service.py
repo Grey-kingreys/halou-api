@@ -14,6 +14,7 @@ from app.database.models.collection.contributor import Contributor
 from app.database.repositories.collection.contributor_repository import ContributorRepository
 from app.database.repositories.collection.recording_repository import RecordingRepository, ValidationRepository
 from app.schemas.collection.contributor import ContributorRegister, ContributorUpdate
+from app.services.collection.challenger_service import ChallengerService
 from app.services.collection.language_service import LanguageService
 
 
@@ -90,6 +91,7 @@ class ContributorService:
         paths = await RecordingRepository(self.session).withdraw_all(contributor.id)
         for path in [*paths, contributor.consent_audio_path]:
             delete_recording_file(path)
+        await ChallengerService(self.session).detach_on_withdrawal(contributor)  # le numéro ou l'email est effacé aussi
         await self.contributors.update(
             contributor,
             is_active=False,

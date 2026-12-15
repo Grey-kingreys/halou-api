@@ -98,6 +98,27 @@ class RateLimitError(KumakaanError):
     message = "Trop de requêtes, veuillez réessayer plus tard."
 
 
+class InvalidCodeError(ValidationError):
+    """Code de confirmation faux ou introuvable (HTTP 422)."""
+
+    code = "code_invalide"
+    message = "Ce code n'est pas le bon. Vérifiez-le ou demandez-en un nouveau."
+
+
+class ExpiredCodeError(ValidationError):
+    """Code de confirmation périmé (HTTP 422)."""
+
+    code = "code_expire"
+    message = "Ce code a expiré. Demandez-en un nouveau."
+
+
+class TooManyAttemptsError(RateLimitError):
+    """Trop d'essais faux sur un même code (HTTP 429)."""
+
+    code = "trop_d_essais"
+    message = "Trop d'essais. Demandez un nouveau code."
+
+
 class SpamSuspectedError(KumakaanError):
     """Formulaire public refusé par les contrôles anti-spam (HTTP 400)."""
 
@@ -185,6 +206,7 @@ _ERROR_DESCRIPTIONS: dict[int, str] = {
     423: "Compte verrouillé temporairement.",
     429: "Trop de requêtes : quota dépassé.",
     500: "Erreur interne du serveur.",
+    502: "Service externe indisponible (envoi d'email).",
     501: "Fonctionnalité déclarée mais pas encore développée (`details.palier` indique le palier).",
 }
 

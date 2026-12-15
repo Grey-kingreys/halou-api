@@ -1,0 +1,52 @@
+"""Ce fichier sert à définir les comptes Challenger, leurs codes de confirmation et les points gagnés."""
+
+from datetime import datetime
+
+from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.database.base import Base, TimestampMixin, new_id, utcnow
+
+
+class Account(TimestampMixin, Base):
+    """Compte Challenger : un numéro de téléphone, une adresse email, ou les deux, partagé par un ou plusieurs téléphones.
+
+    Un numéro ou une email n'appartient qu'à un seul compte. Les contributeurs (téléphones) rattachés à un compte
+    gardent chacun leurs enregistrements ; les points et la série de jours se calculent sur tout le compte.
+    """
+
+    __tablename__ = "accounts"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    phone: Mapped[str | None] = mapped_column(String(20), unique=True)  # format international, ex. +224620000000
+    email: Mapped[str | None] = mapped_column(String(254), unique=True)  # en minuscules
+
+
+class VerificationCode(Base):
+    """Code à 6 chiffres envoyé pour confirmer un numéro ou une email. Seule son empreinte HMAC est gardée."""
+
+    __tablename__ = "verification_codes"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    contributor_id: Mapped[str] = mapped_column(ForeignKey("contributors.id", ondelete="CASCADE"), index=True)
+    channel: Mapped[str] = mapped_column(String(8))
+    target: Mapped[str] = mapped_column(String(254), index=True)  # numéro ou email normalisé
+    code_hash: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class PointEntry(Base):
+    """Ligne de points gagnée quand un enregistrement est validé (une par personne, par voix et par origine)."""
+
+    __tablename__ = "point_entries"
+    __table_args__ = (UniqueConstraint("recording_id", "contributor_id", "kind", name="one_credit_per_source"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    contributor_id: Mapped[str] = mapped_column(ForeignKey("contributors.id", ondelete="CASCADE"), index=True)
+    recording_id: Mapped[str] = mapped_column(ForeignKey("recordings.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(16))
+    points: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

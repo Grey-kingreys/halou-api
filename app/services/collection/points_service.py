@@ -1,0 +1,95 @@
+"""Ce fichier sert à créditer les points des contributeurs et à calculer le total, les points en attente et la série.
+
+Règles :
+- Les points ne sont crédités qu'à la validation d'une voix (par 3 avis concordants ou par un linguiste) :
+  10 points à son auteur, 2 points à chaque personne qui l'a écoutée et a donné son avis.
+- Une ligne de points est unique par voix, personne et origine : valider deux fois ne crédite pas deux fois.
+- Les points d'un téléphone sans compte sont « en attente » ; ils deviennent « confirmés » dès que le téléphone
+  est rattaché à un compte Challenger. Pour un compte, le total réunit tous ses téléphones.
+- Série de jours : jours consécutifs (à l'heure de Conakry) avec au moins une voix envoyée ou un avis donné. Elle
+  reste en vie jusqu'à la fin du lendemain du dernier jour de contribution. Bonus : 1 point par jour à partir du
+  deuxième, plafonné à 7. Il est calculé à la demande, affiché à part et jamais ajouté au total confirmé.
+"""
+
+from datetime import timedelta
+from zoneinfo import ZoneInfo
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import settings
+from app.core.constants import PointKind
+from app.database.base import as_utc, utcnow
+from app.database.models.collection.contributor import Contributor
+from app.database.models.collection.recording import Recording
+from app.database.repositories.collection.account_repository import AccountRepository, PointRepository
+from app.database.repositories.collection.recording_repository import ValidationRepository
+
+
+STREAK_LOOKBACK_DAYS = 400
+
+
+class PointsService:
+    """Crédit et lecture des points."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        """Initialise le service avec la session de la requête."""
+        self.session = session
+        self.points = PointRepository(session)
+
+    async def award_for_validated(self, recording: Recording) -> None:
+        """Crédite l'auteur et les auditeurs d'une voix qui vient d'être validée (idempotent).
+
+        Args:
+            recording: voix passée au statut « valide ».
+        """
+        already = await self.points.credited(recording.id)
+        if (recording.contributor_id, PointKind.RECORDING) not in already:
+            await self.points.create(
+                contributor_id=recording.contributor_id,
+                recording_id=recording.id,
+                kind=PointKind.RECORDING,
+                points=settings.POINTS_PER_VALIDATED_RECORDING,
+            )
+        for listener_id in await ValidationRepository(self.session).listener_ids(recording.id):
+            if (listener_id, PointKind.LISTENING) not in already:
+                await self.points.create(
+                    contributor_id=listener_id,
+                    recording_id=recording.id,
+                    kind=PointKind.LISTENING,
+                    points=settings.POINTS_PER_LISTENING,
+                )
+
+    async def summary(self, contributor: Contributor) -> dict:
+        """Points et série du téléphone (ou de son compte, s'il est Challenger).
+
+        Returns:
+            confirmed_points, pending_points, streak_days, streak_bonus_points, contributed_today.
+        """
+        if contributor.account_id:
+            ids = await AccountRepository(self.session).contributor_ids(contributor.account_id)
+        else:
+            ids = [contributor.id]
+        total = await self.points.total(ids)
+        streak_days, today = await self._streak(ids)
+        return {
+            "confirmed_points": total if contributor.account_id else 0,
+            "pending_points": 0 if contributor.account_id else total,
+            "streak_days": streak_days,
+            "streak_bonus_points": min(
+                max(streak_days - 1, 0) * settings.STREAK_BONUS_PER_DAY, settings.STREAK_BONUS_MAX
+            ),
+            "contributed_today": today,
+        }
+
+    async def _streak(self, contributor_ids: list[str]) -> tuple[int, bool]:
+        zone = ZoneInfo(settings.TIMEZONE)
+        now = utcnow()
+        times = await self.points.contribution_times(contributor_ids, now - timedelta(days=STREAK_LOOKBACK_DAYS))
+        days = {as_utc(t).astimezone(zone).date() for t in times if t is not None}  # type: ignore[union-attr]
+        today = now.astimezone(zone).date()
+        day = today if today in days else today - timedelta(days=1)
+        streak = 0
+        while day in days:
+            streak += 1
+            day -= timedelta(days=1)
+        return streak, today in days

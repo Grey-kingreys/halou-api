@@ -176,6 +176,27 @@ REJECTION_REASON_LABELS: dict[RejectionReason, str] = {
 }
 
 
+class ContributorMode(StrEnum):
+    """Parcours d'un contributeur : sans compte (simple) ou avec un compte rattaché à un téléphone ou un email."""
+
+    SIMPLE = "simple"
+    CHALLENGER = "challenger"
+
+
+class VerificationChannel(StrEnum):
+    """Canal d'envoi du code de confirmation Challenger."""
+
+    SMS = "sms"  # simulé : le code est journalisé, jamais envoyé
+    EMAIL = "email"
+
+
+class PointKind(StrEnum):
+    """Origine d'une ligne de points."""
+
+    RECORDING = "enregistrement"  # voix validée, créditée à son auteur
+    LISTENING = "ecoute"  # avis donné sur une voix qui a ensuite été validée, crédité à l'auditeur
+
+
 class SyncResult(StrEnum):
     """Résultat d'un élément envoyé par la file hors connexion du téléphone."""
 

@@ -3,8 +3,10 @@
 from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.constants import ContributorMode
+from app.core.contact import mask_email, mask_phone
 from app.database.base import Base, TimestampMixin, new_id
 
 
@@ -31,3 +33,21 @@ class Contributor(TimestampMixin, Base):
     withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     app_version: Mapped[str | None] = mapped_column(String(32))
+    account_id: Mapped[str | None] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"), index=True)
+
+    account = relationship("Account", lazy="joined")
+
+    @property
+    def mode(self) -> ContributorMode:
+        """Challenger dès que le téléphone est rattaché à un compte confirmé, simple sinon."""
+        return ContributorMode.CHALLENGER if self.account_id else ContributorMode.SIMPLE
+
+    @property
+    def phone_masked(self) -> str | None:
+        """Numéro du compte, masqué (+224*******12), ou None."""
+        return mask_phone(self.account.phone) if self.account and self.account.phone else None
+
+    @property
+    def email_masked(self) -> str | None:
+        """Email du compte, masquée (j***@kumakaan.gn), ou None."""
+        return mask_email(self.account.email) if self.account and self.account.email else None

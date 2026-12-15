@@ -70,6 +70,25 @@ class Settings(BaseSettings):
     TASKS_BATCH_MAX: int = 50  # consignes téléchargées d'un coup pour travailler hors connexion
     CONSENT_VERSION: str = "2026-12"
 
+    # --- Mode Challenger : compte par téléphone ou email, points -------------
+    CHALLENGER_CODE_TTL_MINUTES: int = 10
+    CHALLENGER_CODE_MAX_ATTEMPTS: int = 5  # essais faux autorisés par code, ensuite il faut en redemander un
+    CHALLENGER_CODES_PER_TARGET_PER_HOUR: int = 5  # évite d'inonder un numéro ou une boîte mail
+    DEFAULT_PHONE_COUNTRY_CODE: str = "224"  # indicatif ajouté à un numéro saisi sans « + » (Guinée)
+    POINTS_PER_VALIDATED_RECORDING: int = 10
+    POINTS_PER_LISTENING: int = 2
+    STREAK_BONUS_PER_DAY: int = 1  # points de bonus par jour consécutif, à partir du deuxième
+    STREAK_BONUS_MAX: int = 7
+
+    # --- Envoi d'emails (codes de confirmation) ---------------------------------
+    # Développement : Mailpit, SMTP sur localhost:4126 (ou mailpit:1025 dans le compose racine).
+    SMTP_HOST: str = ""  # vide = envoi d'email désactivé
+    SMTP_PORT: int = 1025
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_STARTTLS: bool = False
+    SMTP_FROM: str = "Kumakaan <no-reply@kumakaan.gn>"
+
     # --- Observabilité -----------------------------------------------------
     LOG_LEVEL: str = "INFO"
     LOG_JSON: bool = False

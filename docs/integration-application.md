@@ -94,6 +94,67 @@ Chaque avis a son résultat : `accepte` et `deja_recu` → supprimer ; `refuse` 
 - `DELETE /api/v1/me` → retrait du consentement : voix supprimées du serveur, jeton révoqué. Demander une
   confirmation vocale avant l'appel, puis jouer `retrait_confirme` et effacer les données locales.
 
+## 5. Mode Challenger (compte, points, série de jours)
+
+Le bouton « Challenger » propose de créer un compte avec un numéro de téléphone (par défaut) ou une adresse email.
+Le téléphone reste le même : le jeton `X-Device-Token` ne change pas, ses voix et ses avis sont gardés.
+
+```json
+POST /api/v1/me/challenger/code          (X-Device-Token)
+{"phone": "620 00 00 00"}                 ou   {"email": "amadou@kumakaan.gn"}
+→ 202 {"channel": "sms", "targetMasked": "+224*******00", "expiresInSeconds": 600, "devCode": null}
+
+POST /api/v1/me/challenger/confirm
+{"phone": "620 00 00 00", "code": "123456"}   (la même cible que la demande)
+→ 200 {"contributor": {"mode": "challenger", "phoneMasked": "+224*******00", …}, "joinedExistingAccount": false}
+```
+
+- Un numéro sans « + » reçoit l'indicatif de la Guinée (+224). Un seul des deux champs, jamais les deux.
+- **Par email**, le message part vraiment (en développement : Mailpit, `http://localhost:4125`).
+- **Par SMS**, l'envoi est simulé : le code est écrit dans le journal du serveur et, **uniquement avec
+  `ENVIRONMENT=development`**, renvoyé dans `devCode` pour tester. Jamais en production, où le SMS est refusé (502)
+  tant qu'aucun fournisseur n'est branché.
+- Le code : 6 chiffres, valable 10 minutes, 5 essais faux au plus, un nouveau code annule le précédent. Il est stocké
+  haché. Au plus 5 codes par heure et par numéro ou email, 10 demandes par heure et par IP.
+
+| Réponse | Sens | Action du téléphone |
+| --- | --- | --- |
+| `202` | Code envoyé | Afficher le clavier de 6 chiffres, dire `targetMasked` à voix haute |
+| `200` | Passé en Challenger | Afficher les points confirmés (`GET /me/points`) |
+| `422` `code_invalide` (`details.remainingAttempts`) | Code faux | Laisser réessayer |
+| `422` `code_expire` | Code périmé | Proposer un nouveau code |
+| `429` `trop_d_essais` | 5 essais faux | Demander un nouveau code |
+| `429` `trop_de_requetes` | Trop de codes demandés | Réessayer plus tard |
+| `409` | Contact déjà lié à un autre compte, ou téléphone déjà lié à un autre contact | Expliquer à voix haute, ne pas réessayer |
+| `502` | Email non envoyé (ou SMS en production) | Proposer l'autre canal ou réessayer |
+
+**Rattachement (règle choisie).** Un numéro ou une email n'appartient qu'à un seul compte.
+- Contact inconnu : le compte est créé (ou complété : un compte peut avoir un numéro **et** une email).
+- Contact déjà lié à un compte Challenger, téléphone encore sans compte : le téléphone **rejoint ce compte**
+  (`joinedExistingAccount: true`). Aucune contribution n'est perdue : chaque téléphone garde ses voix et ses avis,
+  et le compte additionne les points et la série de tous ses téléphones.
+- Téléphone déjà dans un autre compte, ou qui veut un deuxième numéro (ou une deuxième email) : `409`. Fusionner
+  deux comptes et changer de contact ne sont pas gérés.
+- Retrait du consentement (`DELETE /me`) : le téléphone quitte son compte ; le compte, avec son numéro ou son
+  email, est supprimé s'il n'a plus aucun téléphone.
+
+**Points** (`GET /api/v1/me/points`) :
+
+```json
+{"confirmedPoints": 20, "pendingPoints": 0, "streakDays": 3, "streakBonusPoints": 2, "contributedToday": true}
+```
+
+- Rien n'est crédité à l'envoi : une voix qui passe à `valide` (3 « oui » de personnes différentes, ou un
+  linguiste) rapporte **10 points à son auteur** et **2 points à chaque personne qui a donné son avis** dessus.
+  Une voix ne crédite jamais deux fois la même personne.
+- Un téléphone sans compte a des points **en attente** (`pendingPoints`). Dès qu'il passe Challenger, ils
+  deviennent **confirmés** (`confirmedPoints`) et `pendingPoints` retombe à 0. Pour un Challenger, le total réunit
+  tous les téléphones du compte. Hors connexion, l'application affiche « en attente » jusqu'à la réponse du serveur.
+- **Série de jours** : jours consécutifs, à l'heure de Conakry, avec au moins une voix envoyée ou un avis donné.
+  Elle reste en vie tant qu'on a contribué aujourd'hui ou hier. **Bonus** : 1 point par jour à partir du deuxième,
+  7 au plus (`streakBonusPoints`). Il est calculé à chaque lecture et affiché à part : il n'est pas ajouté à
+  `confirmedPoints`.
+
 ## Erreurs
 
 Toutes les erreurs ont le même format ; `code` est stable, `message` est en français (pour les journaux, pas

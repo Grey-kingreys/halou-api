@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import Field
 
-from app.core.constants import AgeRange, ConsentMethod, Gender, Region
+from app.core.constants import AgeRange, ConsentMethod, ContributorMode, Gender, Region
 from app.schemas.common.base import InputModel, ORMModel
 
 
@@ -54,6 +54,9 @@ class ContributorOut(ORMModel):
     consent_version: str
     consent_given_at: datetime
     has_consent_audio: bool = False
+    mode: ContributorMode = ContributorMode.SIMPLE
+    phone_masked: str | None = Field(default=None, description="Numéro du compte Challenger, masqué.")
+    email_masked: str | None = Field(default=None, description="Email du compte Challenger, masquée.")
     created_at: datetime
 
 

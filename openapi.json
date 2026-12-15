@@ -1015,6 +1015,247 @@
         ]
       }
     },
+    "/api/v1/me/challenger/code": {
+      "post": {
+        "tags": [
+          "Application : Challenger"
+        ],
+        "summary": "Request Challenger Code",
+        "description": "Demande un code de confirmation pour un numéro de téléphone ou une adresse email.\n\nPar email, le message part vraiment (Mailpit en développement). Par SMS, l'envoi est simulé : le code est\njournalisé, et renvoyé dans `devCode` seulement quand le serveur tourne avec ENVIRONMENT=development.",
+        "operationId": "request_challenger_code_api_v1_me_challenger_code_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChallengerTargetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeRequestOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Service externe indisponible (envoi d'email).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/challenger/confirm": {
+      "post": {
+        "tags": [
+          "Application : Challenger"
+        ],
+        "summary": "Confirm Challenger",
+        "description": "Confirme le code : le téléphone passe en mode Challenger.\n\nSi ce numéro ou cette email appartient déjà à un compte Challenger, le téléphone rejoint ce compte et\n`joinedExistingAccount` vaut true : les contributions des deux téléphones sont gardées. Un code faux répond\n`code_invalide`, un code périmé `code_expire`, trop d'essais `trop_d_essais`.",
+        "operationId": "confirm_challenger_api_v1_me_challenger_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChallengerConfirmIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengerOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action incompatible avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/points": {
+      "get": {
+        "tags": [
+          "Application : Challenger"
+        ],
+        "summary": "Get My Points",
+        "description": "Points confirmés ou en attente, série de jours et bonus (à annoncer à voix haute).",
+        "operationId": "get_my_points_api_v1_me_points_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
     "/api/v1/tasks": {
       "get": {
         "tags": [
@@ -5369,6 +5610,153 @@
         ],
         "title": "Body_upload_recording_api_v1_recordings_post"
       },
+      "ChallengerConfirmIn": {
+        "properties": {
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone",
+            "description": "Numéro guinéen (9 chiffres) ou international (+224...).",
+            "examples": [
+              "620 00 00 00"
+            ]
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 254,
+                "format": "email"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email",
+            "examples": [
+              "amadou@kumakaan.gn"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$",
+            "title": "Code",
+            "description": "Les 6 chiffres reçus.",
+            "examples": [
+              "123456"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "ChallengerConfirmIn",
+        "description": "Cible (la même que pour la demande) et code reçu."
+      },
+      "ChallengerOut": {
+        "properties": {
+          "contributor": {
+            "$ref": "#/components/schemas/ContributorOut"
+          },
+          "joinedExistingAccount": {
+            "type": "boolean",
+            "title": "Joinedexistingaccount",
+            "description": "Vrai si ce téléphone a rejoint un compte qui existait déjà (ses points s'ajoutent à ceux du compte)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "contributor",
+          "joinedExistingAccount"
+        ],
+        "title": "ChallengerOut",
+        "description": "Résultat de la confirmation : le profil, désormais en mode Challenger."
+      },
+      "ChallengerTargetIn": {
+        "properties": {
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone",
+            "description": "Numéro guinéen (9 chiffres) ou international (+224...).",
+            "examples": [
+              "620 00 00 00"
+            ]
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 254,
+                "format": "email"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email",
+            "examples": [
+              "amadou@kumakaan.gn"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ChallengerTargetIn",
+        "description": "Numéro de téléphone ou adresse email du compte : l'un ou l'autre, jamais les deux."
+      },
+      "CodeRequestOut": {
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/VerificationChannel"
+          },
+          "targetMasked": {
+            "type": "string",
+            "title": "Targetmasked",
+            "description": "Cible masquée, à répéter à la personne (+224*******12, j***@kumakaan.gn)."
+          },
+          "expiresInSeconds": {
+            "type": "integer",
+            "title": "Expiresinseconds"
+          },
+          "devCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Devcode",
+            "description": "Code en clair, uniquement pour un SMS avec ENVIRONMENT=development (tests)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "channel",
+          "targetMasked",
+          "expiresInSeconds"
+        ],
+        "title": "CodeRequestOut",
+        "description": "Réponse à la demande de code."
+      },
       "ConsentIn": {
         "properties": {
           "accepted": {
@@ -5484,6 +5872,34 @@
             "title": "Hasconsentaudio",
             "default": false
           },
+          "mode": {
+            "$ref": "#/components/schemas/ContributorMode",
+            "default": "simple"
+          },
+          "phoneMasked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phonemasked",
+            "description": "Numéro du compte Challenger, masqué."
+          },
+          "emailMasked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emailmasked",
+            "description": "Email du compte Challenger, masquée."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -5554,6 +5970,15 @@
         "title": "ContributorAdminOut",
         "description": "Contributeur vu par le back-office."
       },
+      "ContributorMode": {
+        "type": "string",
+        "enum": [
+          "simple",
+          "challenger"
+        ],
+        "title": "ContributorMode",
+        "description": "Parcours d'un contributeur : sans compte (simple) ou avec un compte rattaché à un téléphone ou un email."
+      },
       "ContributorOut": {
         "properties": {
           "id": {
@@ -5621,6 +6046,34 @@
             "type": "boolean",
             "title": "Hasconsentaudio",
             "default": false
+          },
+          "mode": {
+            "$ref": "#/components/schemas/ContributorMode",
+            "default": "simple"
+          },
+          "phoneMasked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phonemasked",
+            "description": "Numéro du compte Challenger, masqué."
+          },
+          "emailMasked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emailmasked",
+            "description": "Email du compte Challenger, masquée."
           },
           "createdAt": {
             "type": "string",
@@ -6649,6 +7102,44 @@
         ],
         "title": "PermissionOut",
         "description": "Permission du catalogue, telle qu'affichée dans la matrice « Rôles et permissions »."
+      },
+      "PointsOut": {
+        "properties": {
+          "confirmedPoints": {
+            "type": "integer",
+            "title": "Confirmedpoints",
+            "description": "Points validés d'un Challenger (tous les téléphones de son compte)."
+          },
+          "pendingPoints": {
+            "type": "integer",
+            "title": "Pendingpoints",
+            "description": "Points d'un téléphone sans compte : confirmés dès qu'il passe Challenger."
+          },
+          "streakDays": {
+            "type": "integer",
+            "title": "Streakdays",
+            "description": "Jours consécutifs avec au moins une contribution (voix envoyée ou avis)."
+          },
+          "streakBonusPoints": {
+            "type": "integer",
+            "title": "Streakbonuspoints",
+            "description": "Bonus de la série, à afficher à part : il n'est pas dans le total."
+          },
+          "contributedToday": {
+            "type": "boolean",
+            "title": "Contributedtoday"
+          }
+        },
+        "type": "object",
+        "required": [
+          "confirmedPoints",
+          "pendingPoints",
+          "streakDays",
+          "streakBonusPoints",
+          "contributedToday"
+        ],
+        "title": "PointsOut",
+        "description": "Points et série de jours, à annoncer à voix haute."
       },
       "ProfileOptionsOut": {
         "properties": {
@@ -7914,6 +8405,15 @@
         ],
         "title": "ValidationTaskOut",
         "description": "Enregistrement à écouter puis juger (oui / non)."
+      },
+      "VerificationChannel": {
+        "type": "string",
+        "enum": [
+          "sms",
+          "email"
+        ],
+        "title": "VerificationChannel",
+        "description": "Canal d'envoi du code de confirmation Challenger."
       },
       "VoiceGuideOut": {
         "properties": {
