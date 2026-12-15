@@ -13,6 +13,8 @@ Objectif : un jeu de données vocal **utile** (reconnaissance et synthèse de la
 | Durée, format, taille, SHA-256 | Contrôle qualité et intégrité | `recordings` |
 | Langue | Classer le jeu de données | `recordings.language_code` |
 | Consigne (type, thème, texte dans la langue, traduction française) | Associer la voix à un texte : indispensable pour entraîner un modèle | `prompts` |
+| **Mot et phrase en français** derrière chaque image (ex. « chaise », « Une chaise en bois. ») | Étiquettes d'entraînement : voix en langue locale vers mot et phrase en français | `prompts.word_fr`, `prompts.sentence_fr` |
+| Identifiant de la consigne sur chaque voix (obligatoire à l'envoi) | Lier la voix à son mot et sa phrase, sans les recopier : un seul endroit de vérité | `recordings.prompt_id` |
 | Transcription (linguiste) | Pour la parole libre et les réponses, où le texte n'est pas connu d'avance | `recordings.transcription` |
 | Date d'enregistrement (heure du téléphone) et de réception | Traçabilité, synchronisation | `recordings` |
 
@@ -54,8 +56,29 @@ genre, âge et région pour corriger les déséquilibres pendant la collecte.
 ## Export
 
 `GET /admin/exports/dataset.csv?languageCode=fuf&status=valide` (permission `dataset:export`, tracé au journal) :
-une ligne par voix avec chemin du fichier, langue, durée, format, consigne, texte, traduction, transcription,
-profil du locuteur, votes, date et SHA-256. Les voix retirées n'y figurent jamais.
+une ligne par voix (format pensé pour Hugging Face), sans identité. Les voix retirées n'y figurent jamais.
+Seules les voix du statut demandé sont exportées (`valide` par défaut : 3 avis « oui » ou décision d'un linguiste).
+
+| Colonne | Contenu |
+| --- | --- |
+| `id` | Identifiant de la voix (UUID v4, créé par le téléphone) |
+| `id_consigne` | Identifiant de la consigne (clé de jointure vers le mot et la phrase) |
+| `mot_fr` | Mot en français (ex. `chaise`) |
+| `phrase_fr` | Phrase en français (ex. `Une chaise en bois.`) |
+| `langue` | Code de la langue : `fuf`, `sus`, `emk` |
+| `fichier` | Chemin du fichier audio, relatif au dossier des voix |
+| `duree_ms` | Durée en millisecondes |
+| `format` | Type MIME de l'audio |
+| `type_consigne`, `theme` | Type et thème de la consigne |
+| `texte_langue`, `texte_fr` | Texte de la consigne dans la langue, et sa traduction ou consigne en français (souvent vides pour les images) |
+| `transcription` | Transcription par un linguiste, si elle existe |
+| `age`, `genre`, `region`, `variante` | Profil anonyme du locuteur, figé à l'enregistrement |
+| `votes_oui`, `votes_non` | Avis de la communauté |
+| `enregistre_le` | Date et heure (Conakry) |
+| `sha256` | Empreinte du fichier audio |
+
+`mot_fr` et `phrase_fr` ne sont renseignés que pour les consignes « décrire une image » (obligatoires pour les
+publier) ; ils sont lus dans la consigne au moment de l'export, pas copiés dans la voix.
 
 ## Points à trancher avec l'équipe
 

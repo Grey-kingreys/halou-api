@@ -55,8 +55,7 @@ class RecordingService:
         contributor: Contributor,
         *,
         recording_id: str,
-        language_code: str | None,
-        prompt_id: str | None,
+        prompt_id: str,
         duration_ms: int,
         recorded_at: datetime,
         checksum_sha256: str | None,
@@ -69,7 +68,7 @@ class RecordingService:
 
         Raises:
             ConflictError: identifiant déjà utilisé par un autre téléphone.
-            ValidationError: fichier, durée, consigne ou empreinte invalides.
+            ValidationError: fichier, durée, consigne (obligatoire) ou empreinte invalides.
         """
         recording_id = _check_uuid(recording_id, "id")
         existing = await self.recordings.get(recording_id)
@@ -79,13 +78,11 @@ class RecordingService:
             RECORDINGS_TOTAL.labels(existing.language_code, SyncResult.ALREADY_RECEIVED).inc()
             return existing, SyncResult.ALREADY_RECEIVED
 
-        prompt = None
-        if prompt_id:
-            prompt = await PromptRepository(self.session).get(prompt_id)
-            if prompt is None:
-                raise ValidationError("Consigne inconnue.", details={"field": "promptId"})
-            language_code = prompt.language_code
-        language_code = language_code or contributor.language_code
+        # Every voice belongs to a prompt: the French word and sentence come from it by join (dataset labels).
+        prompt = await PromptRepository(self.session).get(_check_uuid(prompt_id, "promptId"))
+        if prompt is None:
+            raise ValidationError("Consigne inconnue.", details={"field": "promptId"})
+        language_code = prompt.language_code
         await LanguageService(self.session).get_active(language_code)
         if not settings.AUDIO_MIN_DURATION_MS <= duration_ms <= settings.AUDIO_MAX_DURATION_MS:
             raise ValidationError(
@@ -109,7 +106,7 @@ class RecordingService:
                 recording = await self.recordings.create(
                     id=recording_id,
                     contributor_id=contributor.id,
-                    prompt_id=prompt.id if prompt else None,
+                    prompt_id=prompt.id,
                     language_code=language_code,
                     audio_path=stored.relative_path,
                     mime_type=stored.mime_type,
@@ -128,8 +125,7 @@ class RecordingService:
             if existing is None or existing.contributor_id != contributor.id:
                 raise
             return existing, SyncResult.ALREADY_RECEIVED
-        if prompt is not None:
-            prompt.recordings_count += 1
+        prompt.recordings_count += 1
         contributor.last_seen_at = now
         RECORDINGS_TOTAL.labels(language_code, SyncResult.ACCEPTED).inc()
         return recording, SyncResult.ACCEPTED

@@ -5,7 +5,8 @@ API de collecte de voix en **Pular, Soussou et Malinké**, conçue pour des pers
 
 - **Application (sans compte)** : paquet vocal hors connexion, inscription par icônes, consentement vocal,
   consignes à écouter, envoi des voix, écoutes de validation « oui / non », synchronisation, droit de retrait.
-- **Back-office** : langues et guides vocaux, consignes (audio + image), contrôle et transcription des voix,
+- **Mode Challenger** : compte facultatif (téléphone ou email) avec code de confirmation, points et série de jours.
+- **Back-office** : langues et guides vocaux, consignes (audio + image, mot et phrase en français), contrôle et transcription des voix,
   tableau de bord (heures par langue, équilibre âge / genre / région), export du jeu de données, comptes, rôles, journal.
 
 Stack : FastAPI · SQLAlchemy 2 async · PostgreSQL 16 · Redis 7 · Alembic · Docker · Nginx. Même architecture que
@@ -30,6 +31,17 @@ uv run uvicorn app.main:app --reload --port 4100
 - Données de démo (`scripts/seed_demo.py`) : par langue, 3 consignes « décrire une image » publiées (photos de
   `scripts/demo_images/`, crédits dans `scripts/demo_images/CREDITS.md`) et une consigne texte ; compte de démo créé si `DEMO_ADMIN_EMAIL` et `DEMO_ADMIN_PASSWORD`
   sont renseignés dans `.env`.
+- Mode Challenger : `POST /me/challenger/code` envoie un code à 6 chiffres (email par SMTP, SMS simulé),
+  `POST /me/challenger/confirm` le vérifie et passe le téléphone en Challenger ; un numéro ou une email n'appartient
+  qu'à un compte, un second téléphone qui confirme le même contact rejoint ce compte (voix et points
+  gardés). `GET /me/points` donne points confirmés ou en attente, série de jours et bonus. Détail :
+  `docs/integration-application.md` section 5.
+- Email : `SMTP_HOST` (vide = envoi désactivé), `SMTP_PORT`, `SMTP_FROM`, et `SMTP_USERNAME`, `SMTP_PASSWORD`,
+  `SMTP_STARTTLS` facultatifs. En développement, Mailpit : SMTP `localhost:4126`, interface http://localhost:4125.
+- Mot et phrase : chaque consigne image porte `wordFr` et `sentenceFr` (ex. « chaise », « Une chaise en bois. »),
+  exigés pour la publier ; chaque voix envoyée doit indiquer son `promptId` et reçoit ainsi son mot et sa phrase dans
+  l'export CSV (colonnes dans `docs/donnees-collectees.md`). Le seed les renseigne et met à jour les consignes de démo
+  déjà en base.
 - Validation : une voix est validée quand 3 personnes différentes l'ont jugée correcte (`VALIDATION_VOTES_REQUIRED`,
   3 par défaut) ; elle entre alors dans le jeu de données (tableau de bord et export CSV).
 - CORS : origines autorisées dans `CORS_ORIGINS` (web 4101 et PWA 4102 par défaut).

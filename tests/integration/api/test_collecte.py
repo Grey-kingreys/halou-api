@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 from httpx import AsyncClient
 
-from tests.conftest import make_wav, register_device
+from tests.conftest import SOUSSOU_PROMPT, make_wav, register_device
 
 
 PROMPT = "00000000-0000-4000-8000-000000000000"
@@ -78,11 +78,55 @@ async def test_offline_resend_is_idempotent(client: AsyncClient, device: dict) -
     assert status.json()["receivedRecordings"] == [recording_id]
 
 
+async def test_voice_requires_a_known_prompt(client: AsyncClient, device: dict) -> None:
+    base = {"id": str(uuid.uuid4()), "durationMs": "1500", "recordedAt": datetime.now(UTC).isoformat()}
+    files = {"file": ("voix.wav", make_wav(), "audio/wav")}
+    missing = await client.post("/api/v1/recordings", headers=device, data=base, files=files)
+    assert missing.status_code == 422
+    unknown = await client.post(
+        "/api/v1/recordings", headers=device, data=base | {"promptId": str(uuid.uuid4())}, files=files
+    )
+    assert unknown.status_code == 422 and unknown.json()["error"]["details"]["field"] == "promptId"
+    invalid = await client.post("/api/v1/recordings", headers=device, data=base | {"promptId": "x"}, files=files)
+    assert invalid.status_code == 422 and invalid.json()["error"]["details"]["field"] == "promptId"
+
+
+async def test_tasks_carry_word_and_sentence(client: AsyncClient, device: dict) -> None:
+    tasks = {t["id"]: t for t in (await client.get("/api/v1/tasks", headers=device)).json()}
+    assert tasks[PROMPT]["wordFr"] == "mot0" and tasks[PROMPT]["sentenceFr"] == "Phrase de l'image 0."
+
+
+async def test_export_labels_each_voice_with_word_and_sentence(
+    client: AsyncClient, device: dict, admin_headers: dict
+) -> None:
+    recording_id = (await _send(client, device)).json()["id"]
+    for _ in range(3):
+        listener = await register_device(client)
+        batch = {"items": [{"id": str(uuid.uuid4()), "recordingId": recording_id, "vote": "oui"}]}
+        await client.post("/api/v1/validations", headers=listener, json=batch)
+    export = await client.get("/api/v1/admin/exports/dataset.csv?languageCode=fuf", headers=admin_headers)
+    lines = export.text.lstrip("\ufeff").splitlines()
+    header, row = lines[0].split(";"), dict(zip(lines[0].split(";"), lines[1].split(";"), strict=True))
+    assert header[:6] == ["id", "id_consigne", "mot_fr", "phrase_fr", "langue", "fichier"]
+    assert (row["id"], row["id_consigne"], row["mot_fr"], row["phrase_fr"]) == (
+        recording_id,
+        PROMPT,
+        "mot0",
+        "Phrase de l'image 0.",
+    )
+    assert row["langue"] == "fuf" and row["fichier"] and row["duree_ms"] == "1500"
+
+
 async def test_upload_checks_format_duration_and_checksum(client: AsyncClient, device: dict) -> None:
     not_audio = await client.post(
         "/api/v1/recordings",
         headers=device,
-        data={"id": str(uuid.uuid4()), "durationMs": "1500", "recordedAt": datetime.now(UTC).isoformat()},
+        data={
+            "id": str(uuid.uuid4()),
+            "durationMs": "1500",
+            "recordedAt": datetime.now(UTC).isoformat(),
+            "promptId": PROMPT,
+        },
         files={"file": ("voix.wav", b"<html>pas un son</html>", "audio/wav")},
     )
     assert not_audio.status_code == 422
@@ -146,7 +190,7 @@ async def test_listening_and_voting_stay_in_own_language(
             "id": soussou_id,
             "durationMs": "1500",
             "recordedAt": datetime.now(UTC).isoformat(),
-            "languageCode": "sus",
+            "promptId": SOUSSOU_PROMPT,
         },
         files={"file": ("voix.wav", make_wav(), "audio/wav")},
     )

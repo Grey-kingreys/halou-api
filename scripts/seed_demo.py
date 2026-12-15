@@ -33,11 +33,12 @@ from app.database.session import dispose_engine, session_scope
 
 IMAGES_DIR = Path(__file__).resolve().parent / "demo_images"
 
-# (theme, French text) ; each theme has a photo IMAGES_DIR / f"{theme}.jpg" (credits in demo_images/CREDITS.md)
+# (theme, instruction, French word, French sentence) ; each theme has a photo IMAGES_DIR / f"{theme}.jpg"
+# (credits in demo_images/CREDITS.md). Word and sentence are the dataset labels of the voices recorded on it.
 IMAGE_PROMPTS = (
-    ("chaise", "Décrivez cette chaise."),
-    ("riz", "Décrivez ces grains de riz."),
-    ("visage", "Décrivez ce visage."),
+    ("chaise", "Décrivez cette chaise.", "chaise", "Une chaise en bois."),
+    ("riz", "Décrivez ces grains de riz.", "riz", "Des grains de riz de plusieurs couleurs."),
+    ("visage", "Décrivez ce visage.", "visage", "Le visage d'une femme qui sourit."),
 )
 # Themes of the former SVG illustrations: unpublished (not deleted) so existing voices keep their prompt
 RETIRED_THEMES = ("home", "market", "farm", "health", "transport")
@@ -83,19 +84,29 @@ async def main() -> None:
     target = settings.MEDIA_ROOT / "prompts" / "demo"
     (target / "images").mkdir(parents=True, exist_ok=True)
     (target / "bip.wav").write_bytes(beep_wav())
-    for theme, _ in IMAGE_PROMPTS:
+    for theme, *_ in IMAGE_PROMPTS:
         shutil.copyfile(IMAGES_DIR / f"{theme}.jpg", target / "images" / f"{theme}.jpg")
     audio_url = f"{settings.MEDIA_URL}/prompts/demo/bip.wav"
     wanted = [
-        (PromptKind.DESCRIBE_IMAGE, theme, text, f"{settings.MEDIA_URL}/prompts/demo/images/{theme}.jpg")
-        for theme, text in IMAGE_PROMPTS
+        (
+            PromptKind.DESCRIBE_IMAGE,
+            theme,
+            text,
+            f"{settings.MEDIA_URL}/prompts/demo/images/{theme}.jpg",
+            word,
+            sentence,
+        )
+        for theme, text, word, sentence in IMAGE_PROMPTS
     ]
-    wanted.append((*TEXT_PROMPT, None))
+    wanted.append((*TEXT_PROMPT, None, None, None))
     async with session_scope() as session:
         for language in await LanguageRepository(session).list_ordered(active_only=True):
-            existing = set(
-                (await session.execute(select(Prompt.theme).where(Prompt.language_code == language.code))).scalars()
-            )
+            existing = {
+                prompt.theme: prompt
+                for prompt in (
+                    await session.execute(select(Prompt).where(Prompt.language_code == language.code))
+                ).scalars()
+            }
             await session.execute(
                 update(Prompt)
                 .where(
@@ -105,9 +116,13 @@ async def main() -> None:
                 )
                 .values(status=ContentStatus.UNPUBLISHED)
             )
-            created = 0
-            for kind, theme, text_fr, image_url in wanted:
+            created = updated = 0
+            for kind, theme, text_fr, image_url, word_fr, sentence_fr in wanted:
                 if theme in existing:
+                    prompt = existing[theme]
+                    if (prompt.word_fr, prompt.sentence_fr) != (word_fr, sentence_fr):
+                        prompt.word_fr, prompt.sentence_fr = word_fr, sentence_fr
+                        updated += 1
                     continue
                 session.add(
                     Prompt(
@@ -117,11 +132,13 @@ async def main() -> None:
                         text_fr=f"[démo] {text_fr}",
                         audio_url=audio_url,
                         image_url=image_url,
+                        word_fr=word_fr,
+                        sentence_fr=sentence_fr,
                         status=ContentStatus.PUBLISHED,
                     )
                 )
                 created += 1
-            print(f"{language.name} : {created} consigne(s) de démonstration créée(s)")
+            print(f"{language.name} : {created} consigne(s) de démonstration créée(s), {updated} mise(s) à jour")
     await dispose_engine()
 
 

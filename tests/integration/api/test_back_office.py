@@ -33,9 +33,22 @@ async def test_prompt_cannot_be_published_without_voice(client: AsyncClient, lin
     assert (
         await client.put(f"/api/v1/admin/prompts/{prompt_id}/image", headers=linguist_headers, files=image)
     ).status_code == 200
-    published = await client.post(
-        f"/api/v1/admin/prompts/{prompt_id}/status", headers=linguist_headers, json={"status": "Publié"}
+    publish = f"/api/v1/admin/prompts/{prompt_id}/status"
+    no_label = await client.post(publish, headers=linguist_headers, json={"status": "Publié"})
+    assert no_label.status_code == 422 and set(no_label.json()["error"]["details"]["missing"]) == {
+        "wordFr",
+        "sentenceFr",
+    }
+    only_word = await client.patch(
+        f"/api/v1/admin/prompts/{prompt_id}", headers=linguist_headers, json={"wordFr": "tomate"}
     )
+    assert only_word.status_code == 200 and only_word.json()["wordFr"] == "tomate"
+    no_sentence = await client.post(publish, headers=linguist_headers, json={"status": "Publié"})
+    assert no_sentence.json()["error"]["details"]["missing"] == ["sentenceFr"]
+    labelled = {"sentenceFr": "Des tomates rouges sur un étal."}
+    await client.patch(f"/api/v1/admin/prompts/{prompt_id}", headers=linguist_headers, json=labelled)
+    published = await client.post(publish, headers=linguist_headers, json={"status": "Publié"})
+    assert published.status_code == 200 and published.json()["sentenceFr"] == labelled["sentenceFr"]
     assert published.status_code == 200 and published.json()["audioUrl"].startswith("/media/prompts/sus/")
 
 
@@ -58,7 +71,12 @@ async def test_review_dashboard_and_export(
     rec = await client.post(
         "/api/v1/recordings",
         headers=device,
-        data={"id": str(uuid.uuid4()), "durationMs": "3600", "recordedAt": datetime.now(UTC).isoformat()},
+        data={
+            "id": str(uuid.uuid4()),
+            "durationMs": "3600",
+            "recordedAt": datetime.now(UTC).isoformat(),
+            "promptId": "00000000-0000-4000-8000-000000000000",
+        },
         files={"file": ("v.wav", io.BytesIO(make_wav()), "audio/wav")},
     )
     recording_id = rec.json()["id"]

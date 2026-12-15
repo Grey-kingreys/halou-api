@@ -16,8 +16,9 @@ from app.services.common.csv_export import build_csv
 
 
 EXPORT_HEADERS = (
-    "id", "fichier", "langue", "duree_ms", "format", "type_consigne", "theme", "texte_langue", "texte_fr",
-    "transcription", "age", "genre", "region", "variante", "votes_oui", "votes_non", "enregistre_le", "sha256",
+    "id", "id_consigne", "mot_fr", "phrase_fr", "langue", "fichier", "duree_ms", "format", "type_consigne", "theme",
+    "texte_langue", "texte_fr", "transcription", "age", "genre", "region", "variante", "votes_oui", "votes_non",
+    "enregistre_le", "sha256",
 )  # fmt: skip
 
 
@@ -103,8 +104,11 @@ class DashboardService:
             (
                 (
                     r.id,
-                    r.audio_path,
+                    r.prompt_id,
+                    r.prompt.word_fr if r.prompt else "",
+                    r.prompt.sentence_fr if r.prompt else "",
                     r.language_code,
+                    r.audio_path,
                     r.duration_ms,
                     r.mime_type,
                     r.prompt.kind if r.prompt else "",

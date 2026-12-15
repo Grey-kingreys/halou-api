@@ -33,7 +33,9 @@ POST /api/v1/contributors
 ## 2. Enregistrer (hors connexion)
 
 1. `GET /api/v1/tasks?limit=20` dès qu'il y a du réseau : garder les consignes et télécharger leur `audioUrl` /
-   `imageUrl`.
+   `imageUrl`. Derrière chaque image se cache un mot et une phrase en français (`wordFr`, ex. « chaise », et
+   `sentenceFr`, ex. « Une chaise en bois. »), `null` pour les autres consignes. Ils servent d'étiquettes au jeu de
+   données : l'application peut les garder, la voix y est liée par `promptId`.
 2. Pour chaque consigne : jouer l'audio → gros bouton micro → réécouter → « envoyer » ou « recommencer ».
 3. Créer **l'identifiant sur le téléphone** (UUID v4) et mettre l'enregistrement en file locale.
 4. Dès que le réseau revient, envoyer la file :
@@ -50,10 +52,14 @@ checksumSha256=<sha256 du fichier>  file=@voix.m4a
 | `201` `result: accepte` | Reçu | Supprimer de la file |
 | `200` `result: deja_recu` | Déjà reçu (renvoi après coupure) | Supprimer de la file |
 | `422` `details.field = checksumSha256` | Fichier abîmé pendant l'envoi | Renvoyer |
-| `422` autre | Format, durée, consigne invalide | Retirer de la file (ne jamais renvoyer) |
+| `422` `details.field = promptId` | Consigne absente, invalide ou inconnue | Retirer de la file (ne jamais renvoyer) |
+| `422` autre | Format ou durée invalide | Retirer de la file (ne jamais renvoyer) |
 | `409` | Identifiant déjà pris par un autre téléphone | Générer un nouvel UUID et renvoyer |
 | `401` | Jeton révoqué | Repasser par l'inscription |
 | `429`, `5xx`, pas de réseau | Temporaire | Réessayer plus tard (attente croissante) |
+
+`promptId` est **obligatoire** : chaque voix appartient à une consigne, c'est ce qui la relie à son mot et sa phrase.
+La langue de la voix est celle de la consigne (`languageCode` n'est plus lu).
 
 Formats acceptés : WAV, OGG, WebM, MP3, M4A/AAC, 3GP, AMR, FLAC. Durée 0,8 s à 120 s, 10 Mo maximum.
 Conseil : 16 kHz mono suffit pour la parole et économise les données mobiles.

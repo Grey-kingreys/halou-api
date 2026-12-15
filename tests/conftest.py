@@ -75,6 +75,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             )
 
 
+SOUSSOU_PROMPT = "00000000-0000-4000-8000-0000000000a1"
 PASSWORD = "MotDePasse!Test2026"
 ADMIN_EMAIL = "admin@test.gn"
 LINGUIST_EMAIL = "linguiste@test.gn"
@@ -120,13 +121,27 @@ async def seeded(db: None) -> None:
                 m.Prompt(
                     id=f"00000000-0000-4000-8000-00000000000{index}",
                     language_code="fuf",
-                    kind=PromptKind.REPEAT,
-                    theme="salutations",
+                    kind=PromptKind.DESCRIBE_IMAGE,
+                    theme="vie_quotidienne",
                     audio_url=f"/media/prompts/fuf/consigne-{index}.ogg",
-                    text_fr=f"Phrase {index}",
+                    image_url=f"/media/prompts/fuf/images/image-{index}.jpg",
+                    text_fr=f"Décrivez l'image {index}.",
+                    word_fr=f"mot{index}",
+                    sentence_fr=f"Phrase de l'image {index}.",
                     status=ContentStatus.PUBLISHED,
                 )
             )
+        s.add(
+            m.Prompt(
+                id=SOUSSOU_PROMPT,
+                language_code="sus",
+                kind=PromptKind.REPEAT,
+                theme="salutations",
+                audio_url="/media/prompts/sus/consigne.ogg",
+                text_fr="Bonjour.",
+                status=ContentStatus.PUBLISHED,
+            )
+        )
         s.add(m.Prompt(language_code="fuf", kind=PromptKind.ANSWER, theme="famille", status=ContentStatus.DRAFT))
 
 

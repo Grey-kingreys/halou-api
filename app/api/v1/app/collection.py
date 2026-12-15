@@ -53,8 +53,10 @@ async def upload_recording(
     id: Annotated[str, Form(description="UUID créé par le téléphone (clé d'idempotence).")],
     duration_ms: Annotated[int, Form(alias="durationMs", ge=0)],
     recorded_at: Annotated[datetime, Form(alias="recordedAt", description="Heure du téléphone (ISO 8601).")],
-    prompt_id: Annotated[str | None, Form(alias="promptId")] = None,
-    language_code: Annotated[str | None, Form(alias="languageCode")] = None,
+    prompt_id: Annotated[
+        str,
+        Form(alias="promptId", description="Consigne sur laquelle la voix est faite (obligatoire, donne la langue)."),
+    ],
     checksum_sha256: Annotated[
         str | None,
         Form(alias="checksumSha256", description="Empreinte calculée par le téléphone (contrôle d'intégrité)."),
@@ -64,7 +66,6 @@ async def upload_recording(
     recording, result = await RecordingService(session).receive(
         contributor,
         recording_id=id,
-        language_code=language_code,
         prompt_id=prompt_id,
         duration_ms=duration_ms,
         recorded_at=recorded_at,

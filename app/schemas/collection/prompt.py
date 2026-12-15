@@ -32,6 +32,8 @@ class TaskOut(ORMModel):
     theme: str
     audio_url: str | None = Field(description="Consigne dite à voix haute.")
     image_url: str | None = None
+    word_fr: str | None = Field(default=None, description="Mot français caché derrière l'image (consignes image).")
+    sentence_fr: str | None = Field(default=None, description="Phrase française qui décrit l'image.")
 
 
 class PromptOut(TaskOut):
@@ -54,6 +56,10 @@ class PromptCreate(InputModel):
     theme: ThemeCode
     text_native: str | None = Field(default=None, max_length=2000)
     text_fr: str | None = Field(default=None, max_length=2000)
+    word_fr: str | None = Field(
+        default=None, max_length=80, description="Mot français (obligatoire pour publier une image)."
+    )
+    sentence_fr: str | None = Field(default=None, max_length=2000, description="Phrase française (idem).")
     target_recordings: int = Field(default=50, ge=1, le=100_000)
 
 
@@ -66,6 +72,8 @@ class PromptUpdate(InputModel):
     theme: ThemeCode | None = None
     text_native: str | None = Field(default=None, max_length=2000)
     text_fr: str | None = Field(default=None, max_length=2000)
+    word_fr: str | None = Field(default=None, max_length=80)
+    sentence_fr: str | None = Field(default=None, max_length=2000)
     target_recordings: int | None = Field(default=None, ge=1, le=100_000)
 
 

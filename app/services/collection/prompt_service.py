@@ -83,6 +83,17 @@ class PromptService:
                     "Une consigne doit pouvoir être entendue (et vue) avant d'être publiée.",
                     details={"missing": missing},
                 )
+            if prompt.kind == PromptKind.DESCRIBE_IMAGE:
+                missing = [
+                    field
+                    for field, value in (("wordFr", prompt.word_fr), ("sentenceFr", prompt.sentence_fr))
+                    if not (value and value.strip())
+                ]
+                if missing:
+                    raise ValidationError(
+                        "Une consigne image doit avoir son mot et sa phrase en français avant d'être publiée.",
+                        details={"missing": missing},
+                    )
         await self.prompts.update(prompt, status=status, updated_by_id=user.id)
         action = {ContentStatus.PUBLISHED: AuditAction.PUBLISH, ContentStatus.UNPUBLISHED: AuditAction.UNPUBLISH}
         await self._log(user, action.get(status, AuditAction.STATUS), prompt)

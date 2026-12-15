@@ -5567,26 +5567,9 @@
             "description": "Heure du téléphone (ISO 8601)."
           },
           "promptId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Promptid"
-          },
-          "languageCode": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Languagecode"
+            "type": "string",
+            "title": "Promptid",
+            "description": "Consigne sur laquelle la voix est faite (obligatoire, donne la langue)."
           },
           "checksumSha256": {
             "anyOf": [
@@ -5606,7 +5589,8 @@
           "file",
           "id",
           "durationMs",
-          "recordedAt"
+          "recordedAt",
+          "promptId"
         ],
         "title": "Body_upload_recording_api_v1_recordings_post"
       },
@@ -7265,6 +7249,32 @@
             ],
             "title": "Textfr"
           },
+          "wordFr": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wordfr",
+            "description": "Mot français (obligatoire pour publier une image)."
+          },
+          "sentenceFr": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sentencefr",
+            "description": "Phrase française (idem)."
+          },
           "targetRecordings": {
             "type": "integer",
             "maximum": 100000.0,
@@ -7333,6 +7343,30 @@
               }
             ],
             "title": "Imageurl"
+          },
+          "wordFr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wordfr",
+            "description": "Mot français caché derrière l'image (consignes image)."
+          },
+          "sentenceFr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sentencefr",
+            "description": "Phrase française qui décrit l'image."
           },
           "textNative": {
             "anyOf": [
@@ -7454,6 +7488,30 @@
               }
             ],
             "title": "Textfr"
+          },
+          "wordFr": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wordfr"
+          },
+          "sentenceFr": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sentencefr"
           },
           "targetRecordings": {
             "anyOf": [
@@ -8139,6 +8197,30 @@
               }
             ],
             "title": "Imageurl"
+          },
+          "wordFr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wordfr",
+            "description": "Mot français caché derrière l'image (consignes image)."
+          },
+          "sentenceFr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sentencefr",
+            "description": "Phrase française qui décrit l'image."
           }
         },
         "type": "object",
