@@ -27,8 +27,8 @@ uv run uvicorn app.main:app --reload --port 4100
 
 - Swagger : http://localhost:4100/docs
 - Compte de développement : `admin@kumakaan.gn` / `ChangeMoi!2026` (ou `ADMIN_EMAIL` / `ADMIN_PASSWORD` du `.env`)
-- Données de démo (`scripts/seed_demo.py`) : par langue, 5 consignes « décrire une image » publiées (illustrations de
-  `scripts/demo_images/`) et une consigne texte ; compte de démo créé si `DEMO_ADMIN_EMAIL` et `DEMO_ADMIN_PASSWORD`
+- Données de démo (`scripts/seed_demo.py`) : par langue, 3 consignes « décrire une image » publiées (photos de
+  `scripts/demo_images/`, crédits dans `scripts/demo_images/CREDITS.md`) et une consigne texte ; compte de démo créé si `DEMO_ADMIN_EMAIL` et `DEMO_ADMIN_PASSWORD`
   sont renseignés dans `.env`.
 - Validation : une voix est validée quand 3 personnes différentes l'ont jugée correcte (`VALIDATION_VOTES_REQUIRED`,
   3 par défaut) ; elle entre alors dans le jeu de données (tableau de bord et export CSV).

@@ -2,7 +2,7 @@
 
 Usage (développement uniquement, après `scripts/init_db.py`) : `uv run python scripts/seed_demo.py`
 Idempotent : peut être relancé sans créer de doublon.
-Crée, pour chaque langue active : cinq consignes « décrire une image » (illustrations de scripts/demo_images)
+Crée, pour chaque langue active : trois consignes « décrire une image » (photos de scripts/demo_images, crédits dans CREDITS.md)
 et une consigne texte d'appoint. Crée aussi un compte back-office de démo si DEMO_ADMIN_EMAIL et
 DEMO_ADMIN_PASSWORD sont renseignés dans .env (identifiants factices, jamais en dur).
 L'audio des consignes est un simple bip : à remplacer par de vraies voix enregistrées par des locuteurs natifs.
@@ -20,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.core.config import settings
 from app.core.constants import ContentStatus, PromptKind, RoleName
@@ -33,14 +33,14 @@ from app.database.session import dispose_engine, session_scope
 
 IMAGES_DIR = Path(__file__).resolve().parent / "demo_images"
 
-# (theme, French text) ; each theme has an illustration IMAGES_DIR / f"{theme}.svg"
+# (theme, French text) ; each theme has a photo IMAGES_DIR / f"{theme}.jpg" (credits in demo_images/CREDITS.md)
 IMAGE_PROMPTS = (
-    ("home", "Que voyez-vous dans cette maison ?"),
-    ("market", "Que voyez-vous au marché ?"),
-    ("farm", "Que voyez-vous dans ce champ ?"),
-    ("health", "Que voyez-vous au centre de santé ?"),
-    ("transport", "Que voyez-vous sur cette route ?"),
+    ("chaise", "Décrivez cette chaise."),
+    ("riz", "Décrivez ces grains de riz."),
+    ("visage", "Décrivez ce visage."),
 )
+# Themes of the former SVG illustrations: unpublished (not deleted) so existing voices keep their prompt
+RETIRED_THEMES = ("home", "market", "farm", "health", "transport")
 TEXT_PROMPT = (PromptKind.REPEAT, "salutations", "Bonjour, comment allez-vous ?")
 
 
@@ -84,10 +84,10 @@ async def main() -> None:
     (target / "images").mkdir(parents=True, exist_ok=True)
     (target / "bip.wav").write_bytes(beep_wav())
     for theme, _ in IMAGE_PROMPTS:
-        shutil.copyfile(IMAGES_DIR / f"{theme}.svg", target / "images" / f"{theme}.svg")
+        shutil.copyfile(IMAGES_DIR / f"{theme}.jpg", target / "images" / f"{theme}.jpg")
     audio_url = f"{settings.MEDIA_URL}/prompts/demo/bip.wav"
     wanted = [
-        (PromptKind.DESCRIBE_IMAGE, theme, text, f"{settings.MEDIA_URL}/prompts/demo/images/{theme}.svg")
+        (PromptKind.DESCRIBE_IMAGE, theme, text, f"{settings.MEDIA_URL}/prompts/demo/images/{theme}.jpg")
         for theme, text in IMAGE_PROMPTS
     ]
     wanted.append((*TEXT_PROMPT, None))
@@ -95,6 +95,15 @@ async def main() -> None:
         for language in await LanguageRepository(session).list_ordered(active_only=True):
             existing = set(
                 (await session.execute(select(Prompt.theme).where(Prompt.language_code == language.code))).scalars()
+            )
+            await session.execute(
+                update(Prompt)
+                .where(
+                    Prompt.language_code == language.code,
+                    Prompt.theme.in_(RETIRED_THEMES),
+                    Prompt.status == ContentStatus.PUBLISHED,
+                )
+                .values(status=ContentStatus.UNPUBLISHED)
             )
             created = 0
             for kind, theme, text_fr, image_url in wanted:
