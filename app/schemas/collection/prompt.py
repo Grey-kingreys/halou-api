@@ -1,0 +1,75 @@
+"""Ce fichier sert à définir les schémas des consignes."""
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import Field
+
+from app.core.constants import ContentStatus, PromptKind
+from app.schemas.common.base import InputModel, ORMModel
+
+
+ThemeCode = Literal[
+    "salutations",
+    "famille",
+    "sante",
+    "agriculture",
+    "commerce",
+    "nombres",
+    "vie_quotidienne",
+    "education",
+    "meteo",
+    "contes",
+]
+
+
+class TaskOut(ORMModel):
+    """Consigne envoyée au téléphone : une action, une voix, éventuellement une image."""
+
+    id: str
+    language_code: str
+    kind: PromptKind
+    theme: str
+    audio_url: str | None = Field(description="Consigne dite à voix haute.")
+    image_url: str | None = None
+
+
+class PromptOut(TaskOut):
+    """Consigne vue par le back-office."""
+
+    text_native: str | None
+    text_fr: str | None
+    target_recordings: int
+    recordings_count: int
+    status: ContentStatus
+    created_at: datetime
+    updated_at: datetime
+
+
+class PromptCreate(InputModel):
+    """Création d'une consigne (l'audio et l'image se téléversent ensuite)."""
+
+    language_code: str = Field(max_length=8)
+    kind: PromptKind
+    theme: ThemeCode
+    text_native: str | None = Field(default=None, max_length=2000)
+    text_fr: str | None = Field(default=None, max_length=2000)
+    target_recordings: int = Field(default=50, ge=1, le=100_000)
+
+
+class PromptUpdate(InputModel):
+    """Modification partielle d'une consigne."""
+
+    not_nullable = frozenset({"kind", "theme", "target_recordings"})
+
+    kind: PromptKind | None = None
+    theme: ThemeCode | None = None
+    text_native: str | None = Field(default=None, max_length=2000)
+    text_fr: str | None = Field(default=None, max_length=2000)
+    target_recordings: int | None = Field(default=None, ge=1, le=100_000)
+
+
+class StatusChange(InputModel):
+    """Changement de statut de publication."""
+
+    status: ContentStatus

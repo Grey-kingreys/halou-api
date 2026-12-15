@@ -1,15 +1,5 @@
 * text=auto eol=lf
-
+*.sh text eol=lf
 *.png binary
 *.jpg binary
-*.jpeg binary
-*.gif binary
-*.ico binary
 *.webp binary
-*.pdf binary
-*.wav binary
-*.mp3 binary
-*.m4a binary
-*.ogg binary
-*.woff binary
-*.woff2 binary

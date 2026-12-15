@@ -1,0 +1,69 @@
+# Ce fichier sert à déployer l'API, PostgreSQL, Redis et Nginx sur un serveur.
+# Lancement : `docker compose up -d --build` (le fichier .env doit contenir les secrets de l'environnement)
+# Premier démarrage : `docker compose exec api python scripts/init_db.py` (rôles, langues, super-administrateur)
+name: kuma
+
+services:
+  api:
+    build: { context: ., dockerfile: docker/Dockerfile.api }
+    image: ${API_IMAGE:-kuma-api:local}
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+      REDIS_URL: redis://redis:6379/0
+      MEDIA_ROOT: /app/media
+      RECORDINGS_ROOT: /app/storage/recordings
+    volumes:
+      - media:/app/media
+      - recordings:/app/storage/recordings   # voix des contributeurs : à sauvegarder avec la base
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/v1/health/live')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kuma}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans .env}
+      POSTGRES_DB: ${POSTGRES_DB:-kuma}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kuma}"]
+      interval: 10s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    # Quotas partagés entre les workers Gunicorn (sans Redis, chaque worker compterait de son côté)
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      retries: 5
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./infrastructure/nginx/kuma.conf:/etc/nginx/conf.d/default.conf:ro
+      - media:/var/www/media:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  media:
+  recordings:
+  redisdata:
