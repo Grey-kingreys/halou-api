@@ -595,7 +595,7 @@
           "Application : Contributeur"
         ],
         "summary": "Register",
-        "description": "Première ouverture : langue + consentement (vocal ou bouton vert), le reste est facultatif.\n\nAucun nom, téléphone ni e-mail. Le jeton renvoyé n'est donné qu'une fois : le téléphone le garde et\nl'envoie dans `X-Device-Token`.",
+        "description": "Synchronise l'identité anonyme créée sur le téléphone, sans réseau (SIM-04, API-07).\n\nSeuls la langue et le consentement (vert ou « oui » dit) sont obligatoires ; âge, genre et région se\nchoisissent par pictogrammes et peuvent être passés. Aucun nom, numéro ni e-mail.\nÀ envoyer **avant** les voix et les votes de la file.",
         "operationId": "register_api_v1_contributors_post",
         "requestBody": {
           "content": {
@@ -648,8 +648,28 @@
               }
             }
           },
+          "200": {
+            "description": "Déjà reçue (renvoi).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationOut"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action incompatible avec l'état actuel de la ressource.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1015,62 +1035,31 @@
         ]
       }
     },
-    "/api/v1/tasks": {
-      "get": {
+    "/api/v1/missions/batch": {
+      "post": {
         "tags": [
           "Application : Collecte"
         ],
-        "summary": "List Tasks",
-        "description": "Prochaines consignes à enregistrer (à garder sur le téléphone pour travailler hors connexion).\n\nJamais une consigne déjà enregistrée par cette personne ; les moins fournies d'abord.",
-        "operationId": "list_tasks_api_v1_tasks_get",
-        "security": [
-          {
-            "APIKeyHeader": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "languageCode",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Par défaut, la langue du profil.",
-              "title": "Languagecode"
-            },
-            "description": "Par défaut, la langue du profil."
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 50,
-              "minimum": 1,
-              "default": 20,
-              "title": "Limit"
+        "summary": "Reserve Missions",
+        "description": "Réserve un lot de missions (10 par défaut) pendant 48 heures (MOB-01, API-01 à API-04).\n\nÀ appeler dès qu'il y a du réseau, puis à garder sur le téléphone avec les images et les audios en cache.\nRedemander le lot renvoie d'abord les missions encore réservées : un téléphone qui a perdu sa réponse\nretrouve le même lot. Jamais deux fois la même mission ; une mission pleine sort du circuit ; les missions,\ngenres et régions les moins couverts passent en premier.",
+        "operationId": "reserve_missions_api_v1_missions_batch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MissionBatchIn"
+              }
             }
-          }
-        ],
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TaskOut"
-                  },
-                  "title": "Response List Tasks Api V1 Tasks Get"
+                  "$ref": "#/components/schemas/MissionBatchOut"
                 }
               }
             }
@@ -1115,7 +1104,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
       }
     },
     "/api/v1/recordings": {
@@ -1574,6 +1568,247 @@
         ]
       }
     },
+    "/api/v1/challenger/code": {
+      "post": {
+        "tags": [
+          "Application : Challenger"
+        ],
+        "summary": "Send Code",
+        "description": "Envoie un code à 6 chiffres par SMS (par défaut) ou par e-mail (CHA-02, API-09).\n\nEn démo le SMS est simulé : `devCode` contient le code (jamais en production).",
+        "operationId": "send_code_api_v1_challenger_code_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeSent"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action incompatible avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/challenger/verify": {
+      "post": {
+        "tags": [
+          "Application : Challenger"
+        ],
+        "summary": "Verify Code",
+        "description": "Vérifie le code puis ouvre le compte sur ce téléphone, ou le rattache au compte existant (API-10).\n\nLes voix, votes et points faits sans compte sont gardés : en cas de rattachement, ils passent au compte.\n5 essais par code, 10 minutes de validité.",
+        "operationId": "verify_code_api_v1_challenger_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeVerify"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/rewards": {
+      "get": {
+        "tags": [
+          "Application : Challenger"
+        ],
+        "summary": "Get My Rewards",
+        "description": "Points confirmés, points en attente, série de jours et derniers mouvements (CHA-05 à CHA-07).",
+        "operationId": "get_my_rewards_api_v1_me_rewards_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewardsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
     "/api/v1/admin/dashboard": {
       "get": {
         "tags": [
@@ -1696,6 +1931,106 @@
             "description": "Successful Response",
             "content": {
               "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/exports/huggingface.zip": {
+      "get": {
+        "tags": [
+          "Administration : Tableau de bord"
+        ],
+        "summary": "Export Huggingface Archive",
+        "description": "Archive Hugging Face (WEB-04) : audios validés + `metadata.csv` par partie + fiche `README.md`.\n\nFormat « audiofolder » : `load_dataset(\"audiofolder\", data_dir=\"data\")`. Découpage train / validation /\ntest par locuteur (une personne n'est que dans une partie), stable d'un export à l'autre.\nLes voix retirées ne sont jamais exportées ; chaque export est tracé au journal (Avertissement).",
+        "operationId": "export_huggingface_archive_api_v1_admin_exports_huggingface_zip_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "languageCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Languagecode"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RecordingStatus",
+              "default": "valide"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/zip": {}
             }
           },
           "422": {
@@ -2355,10 +2690,10 @@
     "/api/v1/admin/prompts": {
       "get": {
         "tags": [
-          "Administration : Consignes"
+          "Administration : Missions"
         ],
         "summary": "List Prompts",
-        "description": "Consignes, filtrées et paginées.",
+        "description": "Missions, filtrées et paginées (`languageCode` : missions disponibles dans cette langue).",
         "operationId": "list_prompts_api_v1_admin_prompts_get",
         "security": [
           {
@@ -2539,10 +2874,10 @@
       },
       "post": {
         "tags": [
-          "Administration : Consignes"
+          "Administration : Missions"
         ],
         "summary": "Create Prompt",
-        "description": "Crée une consigne en brouillon ; téléverser ensuite son audio (et son image pour « décrire une image »).",
+        "description": "Crée une mission en brouillon ; téléverser ensuite son image et sa consigne audio dans chaque langue.",
         "operationId": "create_prompt_api_v1_admin_prompts_post",
         "security": [
           {
@@ -2636,10 +2971,10 @@
     "/api/v1/admin/prompts/{prompt_id}": {
       "get": {
         "tags": [
-          "Administration : Consignes"
+          "Administration : Missions"
         ],
         "summary": "Get Prompt",
-        "description": "Détail d'une consigne.",
+        "description": "Détail d'une mission et de ses consignes par langue.",
         "operationId": "get_prompt_api_v1_admin_prompts__prompt_id__get",
         "security": [
           {
@@ -2732,10 +3067,10 @@
       },
       "patch": {
         "tags": [
-          "Administration : Consignes"
+          "Administration : Missions"
         ],
         "summary": "Update Prompt",
-        "description": "Modifie une consigne.",
+        "description": "Modifie une mission (type, thème, texte français, quota par langue).",
         "operationId": "update_prompt_api_v1_admin_prompts__prompt_id__patch",
         "security": [
           {
@@ -2838,10 +3173,10 @@
       },
       "delete": {
         "tags": [
-          "Administration : Consignes"
+          "Administration : Missions"
         ],
         "summary": "Delete Prompt",
-        "description": "Supprime une consigne qui n'a encore aucune voix.",
+        "description": "Supprime une mission qui n'a encore aucune voix.",
         "operationId": "delete_prompt_api_v1_admin_prompts__prompt_id__delete",
         "security": [
           {
@@ -2936,121 +3271,13 @@
         }
       }
     },
-    "/api/v1/admin/prompts/{prompt_id}/audio": {
-      "put": {
-        "tags": [
-          "Administration : Consignes"
-        ],
-        "summary": "Upload Prompt Audio",
-        "description": "Téléverse la consigne dite à voix haute (obligatoire pour publier).",
-        "operationId": "upload_prompt_audio_api_v1_admin_prompts__prompt_id__audio_put",
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "prompt_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Prompt Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_upload_prompt_audio_api_v1_admin_prompts__prompt_id__audio_put"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PromptOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Trop de requêtes : quota dépassé.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Erreur interne du serveur.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentification absente, invalide ou expirée.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Droits insuffisants pour cette action.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Ressource introuvable.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/admin/prompts/{prompt_id}/image": {
       "put": {
         "tags": [
-          "Administration : Consignes"
+          "Administration : Missions"
         ],
         "summary": "Upload Prompt Image",
-        "description": "Téléverse l'image à décrire (JPEG, PNG ou WebP).",
+        "description": "Téléverse l'image de la mission, commune à toutes les langues (JPEG, PNG ou WebP).",
         "operationId": "upload_prompt_image_api_v1_admin_prompts__prompt_id__image_put",
         "security": [
           {
@@ -3152,13 +3379,245 @@
         }
       }
     },
+    "/api/v1/admin/prompts/{prompt_id}/audios/{language_code}": {
+      "put": {
+        "tags": [
+          "Administration : Missions"
+        ],
+        "summary": "Upload Prompt Audio",
+        "description": "Téléverse ou remplace la consigne audio de la mission dans une langue (la rend disponible dans cette langue).",
+        "operationId": "upload_prompt_audio_api_v1_admin_prompts__prompt_id__audios__language_code__put",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "prompt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Prompt Id"
+            }
+          },
+          {
+            "name": "language_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Language Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_prompt_audio_api_v1_admin_prompts__prompt_id__audios__language_code__put"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Administration : Missions"
+        ],
+        "summary": "Delete Prompt Audio",
+        "description": "Retire une langue de la mission (si aucune voix n'a encore été reçue dans cette langue).",
+        "operationId": "delete_prompt_audio_api_v1_admin_prompts__prompt_id__audios__language_code__delete",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "prompt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Prompt Id"
+            }
+          },
+          {
+            "name": "language_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Language Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action incompatible avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/prompts/{prompt_id}/status": {
       "post": {
         "tags": [
-          "Administration : Consignes"
+          "Administration : Missions"
         ],
         "summary": "Change Prompt Status",
-        "description": "Publie (envoie sur les téléphones), dépublie ou archive une consigne.",
+        "description": "Publie (envoie sur les téléphones), dépublie ou archive une mission.",
         "operationId": "change_prompt_status_api_v1_admin_prompts__prompt_id__status_post",
         "security": [
           {
@@ -4876,7 +5335,7 @@
           "Administration : Rôles et permissions"
         ],
         "summary": "Reset Role",
-        "description": "Rétablit les permissions par défaut du Linguiste ou de l'Analyste.",
+        "description": "Rétablit les permissions par défaut du Linguiste ou du Collaborateur.",
         "operationId": "reset_role_api_v1_admin_roles__role_id__reset_post",
         "security": [
           {
@@ -5147,6 +5606,43 @@
   },
   "components": {
     "schemas": {
+      "AccountOut": {
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/AccountResult"
+          },
+          "contributor": {
+            "$ref": "#/components/schemas/ContributorOut"
+          },
+          "merged": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MergeCounts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "result",
+          "contributor"
+        ],
+        "title": "AccountOut",
+        "description": "Compte Challenger ouvert, ou téléphone rattaché à un compte existant."
+      },
+      "AccountResult": {
+        "type": "string",
+        "enum": [
+          "compte_cree",
+          "fusionne",
+          "deja_challenger"
+        ],
+        "title": "AccountResult",
+        "description": "Issue de la confirmation d'un compte Challenger."
+      },
       "AgeRange": {
         "type": "string",
         "enum": [
@@ -5273,19 +5769,32 @@
         ],
         "title": "Body_upload_consent_audio_api_v1_me_consent_audio_post"
       },
-      "Body_upload_prompt_audio_api_v1_admin_prompts__prompt_id__audio_put": {
+      "Body_upload_prompt_audio_api_v1_admin_prompts__prompt_id__audios__language_code__put": {
         "properties": {
           "file": {
             "type": "string",
             "contentMediaType": "application/octet-stream",
-            "title": "File"
+            "title": "File",
+            "description": "Consigne dite par un locuteur natif."
+          },
+          "textNative": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Textnative"
           }
         },
         "type": "object",
         "required": [
           "file"
         ],
-        "title": "Body_upload_prompt_audio_api_v1_admin_prompts__prompt_id__audio_put"
+        "title": "Body_upload_prompt_audio_api_v1_admin_prompts__prompt_id__audios__language_code__put"
       },
       "Body_upload_prompt_image_api_v1_admin_prompts__prompt_id__image_put": {
         "properties": {
@@ -5358,6 +5867,28 @@
             ],
             "title": "Checksumsha256",
             "description": "Empreinte calculée par le téléphone (contrôle d'intégrité)."
+          },
+          "levelDbfs": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 0.0,
+                "minimum": -120.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leveldbfs",
+            "description": "Niveau sonore mesuré sur place (MOB-02)."
+          },
+          "attempts": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Attempts",
+            "description": "Essais avant de garder (SIM-07).",
+            "default": 1
           }
         },
         "type": "object",
@@ -5368,6 +5899,139 @@
           "recordedAt"
         ],
         "title": "Body_upload_recording_api_v1_recordings_post"
+      },
+      "Breakdown": {
+        "properties": {
+          "recordings": {
+            "type": "integer",
+            "title": "Recordings"
+          },
+          "hoursRecorded": {
+            "type": "number",
+            "title": "Hoursrecorded"
+          },
+          "hoursValidated": {
+            "type": "number",
+            "title": "Hoursvalidated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recordings",
+          "hoursRecorded",
+          "hoursValidated"
+        ],
+        "title": "Breakdown",
+        "description": "Volumes d'un groupe de voix."
+      },
+      "CodeChannel": {
+        "type": "string",
+        "enum": [
+          "sms",
+          "email"
+        ],
+        "title": "CodeChannel",
+        "description": "Canal d'envoi du code de confirmation."
+      },
+      "CodeRequest": {
+        "properties": {
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 24
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone",
+            "examples": [
+              "620 12 34 56"
+            ]
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "email"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CodeRequest",
+        "description": "Numéro tapé sur le gros clavier (par défaut) ou adresse e-mail (CHA-02)."
+      },
+      "CodeSent": {
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "title": "Challengeid"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/CodeChannel"
+          },
+          "destination": {
+            "type": "string",
+            "title": "Destination",
+            "description": "Destinataire masqué, à afficher en petit."
+          },
+          "expiresIn": {
+            "type": "integer",
+            "title": "Expiresin",
+            "description": "Validité du code, en secondes."
+          },
+          "devCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Devcode",
+            "description": "Démo uniquement (SMS simulé) : jamais en production."
+          }
+        },
+        "type": "object",
+        "required": [
+          "challengeId",
+          "channel",
+          "destination",
+          "expiresIn"
+        ],
+        "title": "CodeSent",
+        "description": "Code envoyé : l'écran suivant demande les 6 chiffres."
+      },
+      "CodeVerify": {
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "maxLength": 36,
+            "title": "Challengeid"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$",
+            "title": "Code",
+            "description": "6 chiffres."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "challengeId",
+          "code"
+        ],
+        "title": "CodeVerify",
+        "description": "Code reçu, tapé sur le gros clavier."
       },
       "ConsentIn": {
         "properties": {
@@ -5384,6 +6048,19 @@
             "maxLength": 16,
             "title": "Version",
             "description": "Version de l'explication écoutée (voir le paquet de langue)."
+          },
+          "givenAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Givenat",
+            "description": "Heure du téléphone au moment du « oui » (le consentement est donné hors connexion)."
           }
         },
         "additionalProperties": false,
@@ -5421,6 +6098,22 @@
           "id": {
             "type": "string",
             "title": "Id"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/ContributorMode",
+            "description": "simple (sans compte) ou challenger."
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account",
+            "description": "Numéro ou e-mail du compte Challenger, masqué."
           },
           "languageCode": {
             "type": "string",
@@ -5537,6 +6230,7 @@
         "type": "object",
         "required": [
           "id",
+          "mode",
           "languageCode",
           "ageRange",
           "gender",
@@ -5554,11 +6248,36 @@
         "title": "ContributorAdminOut",
         "description": "Contributeur vu par le back-office."
       },
+      "ContributorMode": {
+        "type": "string",
+        "enum": [
+          "simple",
+          "challenger"
+        ],
+        "title": "ContributorMode",
+        "description": "Parcours du contributeur (cahier des charges §2)."
+      },
       "ContributorOut": {
         "properties": {
           "id": {
             "type": "string",
             "title": "Id"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/ContributorMode",
+            "description": "simple (sans compte) ou challenger."
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account",
+            "description": "Numéro ou e-mail du compte Challenger, masqué."
           },
           "languageCode": {
             "type": "string",
@@ -5631,6 +6350,7 @@
         "type": "object",
         "required": [
           "id",
+          "mode",
           "languageCode",
           "ageRange",
           "gender",
@@ -5646,6 +6366,20 @@
       },
       "ContributorRegister": {
         "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F-]{36}$",
+            "title": "Id",
+            "description": "UUID créé par le téléphone."
+          },
+          "deviceSecret": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 32,
+            "pattern": "^[A-Za-z0-9_\\-]+$",
+            "title": "Devicesecret",
+            "description": "Secret aléatoire du téléphone."
+          },
           "languageCode": {
             "type": "string",
             "maxLength": 8,
@@ -5715,11 +6449,13 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "id",
+          "deviceSecret",
           "languageCode",
           "consent"
         ],
         "title": "ContributorRegister",
-        "description": "Première ouverture de l'application. Seuls la langue et le consentement sont obligatoires."
+        "description": "Identité anonyme créée **sur le téléphone, sans réseau** (SIM-04), puis envoyée à la synchronisation.\n\nLe téléphone tire lui-même `id` (UUID) et `deviceSecret` (32 octets aléatoires, encodés), les garde dans\nIndexedDB et envoie `deviceSecret` dans l'en-tête `X-Device-Token`. Le serveur n'en garde que l'empreinte.\nRenvoyer la même inscription ne crée rien de plus (200 `deja_recu`)."
       },
       "ContributorStatsOut": {
         "properties": {
@@ -5872,25 +6608,33 @@
           },
           "byGender": {
             "additionalProperties": {
-              "type": "integer"
+              "$ref": "#/components/schemas/Breakdown"
             },
             "type": "object",
             "title": "Bygender",
-            "description": "Enregistrements par genre du locuteur (« inconnu » si non dit)."
+            "description": "Par genre du locuteur (« inconnu » s'il ne l'a pas dit)."
           },
           "byAgeRange": {
             "additionalProperties": {
-              "type": "integer"
+              "$ref": "#/components/schemas/Breakdown"
             },
             "type": "object",
             "title": "Byagerange"
           },
           "byRegion": {
             "additionalProperties": {
-              "type": "integer"
+              "$ref": "#/components/schemas/Breakdown"
             },
             "type": "object",
             "title": "Byregion"
+          },
+          "byMode": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Breakdown"
+            },
+            "type": "object",
+            "title": "Bymode",
+            "description": "Par parcours : simple (sans compte) ou challenger."
           }
         },
         "type": "object",
@@ -5906,7 +6650,8 @@
           "languages",
           "byGender",
           "byAgeRange",
-          "byRegion"
+          "byRegion",
+          "byMode"
         ],
         "title": "DashboardOut",
         "description": "Vue d'ensemble : volumes et équilibre des voix (âge, genre, région)."
@@ -6363,6 +7108,28 @@
         "title": "MeOut",
         "description": "Profil de l'utilisateur connecté, avec ses permissions (le frontend masque les menus en fonction)."
       },
+      "MergeCounts": {
+        "properties": {
+          "recordings": {
+            "type": "integer",
+            "title": "Recordings",
+            "default": 0
+          },
+          "validations": {
+            "type": "integer",
+            "title": "Validations",
+            "default": 0
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "MergeCounts",
+        "description": "Ce qui a été rattaché au compte (API-10)."
+      },
       "Message": {
         "properties": {
           "message": {
@@ -6376,6 +7143,131 @@
         ],
         "title": "Message",
         "description": "Réponse textuelle simple (confirmation affichable telle quelle)."
+      },
+      "MissionBatchIn": {
+        "properties": {
+          "languageCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Languagecode",
+            "description": "Par défaut, la langue du profil."
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 20.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size",
+            "description": "10 par défaut."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "MissionBatchIn",
+        "description": "Demande d'un lot de missions (API-03)."
+      },
+      "MissionBatchOut": {
+        "properties": {
+          "missions": {
+            "items": {
+              "$ref": "#/components/schemas/MissionOut"
+            },
+            "type": "array",
+            "title": "Missions"
+          },
+          "reservedUntil": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reserveduntil",
+            "description": "La réservation la plus courte du lot."
+          }
+        },
+        "type": "object",
+        "required": [
+          "missions",
+          "reservedUntil"
+        ],
+        "title": "MissionBatchOut",
+        "description": "Lot réservé : à garder sur le téléphone (images et audios en cache) pour travailler hors connexion."
+      },
+      "MissionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "languageCode": {
+            "type": "string",
+            "title": "Languagecode"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PromptKind"
+          },
+          "theme": {
+            "type": "string",
+            "title": "Theme"
+          },
+          "imageUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imageurl"
+          },
+          "audioUrl": {
+            "type": "string",
+            "title": "Audiourl",
+            "description": "Consigne dite dans la langue."
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiresat",
+            "description": "Fin de la réservation (48 h)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "languageCode",
+          "kind",
+          "theme",
+          "imageUrl",
+          "audioUrl"
+        ],
+        "title": "MissionOut",
+        "description": "Mission envoyée au téléphone, dans sa langue : une image, une consigne audio, rien à lire."
       },
       "Option": {
         "properties": {
@@ -6635,7 +7527,7 @@
           "reserved": {
             "type": "boolean",
             "title": "Reserved",
-            "description": "Réservée au Super-administrateur : case non cochable pour les autres rôles."
+            "description": "Réservée au Administrateur : case non cochable pour les autres rôles."
           }
         },
         "type": "object",
@@ -6724,23 +7616,56 @@
         "title": "ProfileOptionsOut",
         "description": "Toutes les listes de choix de l'application : rien n'est à saisir au clavier."
       },
-      "PromptCreate": {
+      "PromptAudioOut": {
         "properties": {
           "languageCode": {
             "type": "string",
-            "maxLength": 8,
             "title": "Languagecode"
           },
+          "audioUrl": {
+            "type": "string",
+            "title": "Audiourl"
+          },
+          "textNative": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Textnative"
+          },
+          "recordingsCount": {
+            "type": "integer",
+            "title": "Recordingscount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "languageCode",
+          "audioUrl",
+          "textNative",
+          "recordingsCount"
+        ],
+        "title": "PromptAudioOut",
+        "description": "Consigne d'une mission dans une langue, et ses voix reçues."
+      },
+      "PromptCreate": {
+        "properties": {
           "kind": {
             "$ref": "#/components/schemas/PromptKind"
           },
           "theme": {
             "type": "string",
             "enum": [
+              "sante",
+              "marche",
+              "transport",
+              "agriculture",
               "salutations",
               "famille",
-              "sante",
-              "agriculture",
               "commerce",
               "nombres",
               "vie_quotidienne",
@@ -6749,18 +7674,6 @@
               "contes"
             ],
             "title": "Theme"
-          },
-          "textNative": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2000
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Textnative"
           },
           "textFr": {
             "anyOf": [
@@ -6772,25 +7685,34 @@
                 "type": "null"
               }
             ],
-            "title": "Textfr"
+            "title": "Textfr",
+            "examples": [
+              "Dites ce que vous voyez sur cette image."
+            ]
           },
-          "targetRecordings": {
-            "type": "integer",
-            "maximum": 100000.0,
-            "minimum": 1.0,
-            "title": "Targetrecordings",
-            "default": 50
+          "quota": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quota",
+            "description": "5 par défaut (démo)."
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "languageCode",
           "kind",
           "theme"
         ],
         "title": "PromptCreate",
-        "description": "Création d'une consigne (l'audio et l'image se téléversent ensuite)."
+        "description": "Création d'une mission ; l'image et les consignes audio par langue se téléversent ensuite."
       },
       "PromptKind": {
         "type": "string",
@@ -6809,28 +7731,12 @@
             "type": "string",
             "title": "Id"
           },
-          "languageCode": {
-            "type": "string",
-            "title": "Languagecode"
-          },
           "kind": {
             "$ref": "#/components/schemas/PromptKind"
           },
           "theme": {
             "type": "string",
             "title": "Theme"
-          },
-          "audioUrl": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Audiourl",
-            "description": "Consigne dite à voix haute."
           },
           "imageUrl": {
             "anyOf": [
@@ -6843,17 +7749,6 @@
             ],
             "title": "Imageurl"
           },
-          "textNative": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Textnative"
-          },
           "textFr": {
             "anyOf": [
               {
@@ -6865,16 +7760,20 @@
             ],
             "title": "Textfr"
           },
-          "targetRecordings": {
+          "quota": {
             "type": "integer",
-            "title": "Targetrecordings"
-          },
-          "recordingsCount": {
-            "type": "integer",
-            "title": "Recordingscount"
+            "title": "Quota",
+            "description": "Voix visées par langue."
           },
           "status": {
             "$ref": "#/components/schemas/ContentStatus"
+          },
+          "audios": {
+            "items": {
+              "$ref": "#/components/schemas/PromptAudioOut"
+            },
+            "type": "array",
+            "title": "Audios"
           },
           "createdAt": {
             "type": "string",
@@ -6890,20 +7789,18 @@
         "type": "object",
         "required": [
           "id",
-          "languageCode",
           "kind",
           "theme",
-          "audioUrl",
-          "textNative",
+          "imageUrl",
           "textFr",
-          "targetRecordings",
-          "recordingsCount",
+          "quota",
           "status",
+          "audios",
           "createdAt",
           "updatedAt"
         ],
         "title": "PromptOut",
-        "description": "Consigne vue par le back-office."
+        "description": "Mission vue par le back-office."
       },
       "PromptUpdate": {
         "properties": {
@@ -6922,10 +7819,12 @@
               {
                 "type": "string",
                 "enum": [
+                  "sante",
+                  "marche",
+                  "transport",
+                  "agriculture",
                   "salutations",
                   "famille",
-                  "sante",
-                  "agriculture",
                   "commerce",
                   "nombres",
                   "vie_quotidienne",
@@ -6940,18 +7839,6 @@
             ],
             "title": "Theme"
           },
-          "textNative": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2000
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Textnative"
-          },
           "textFr": {
             "anyOf": [
               {
@@ -6964,7 +7851,7 @@
             ],
             "title": "Textfr"
           },
-          "targetRecordings": {
+          "quota": {
             "anyOf": [
               {
                 "type": "integer",
@@ -6975,13 +7862,13 @@
                 "type": "null"
               }
             ],
-            "title": "Targetrecordings"
+            "title": "Quota"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "PromptUpdate",
-        "description": "Modification partielle d'une consigne."
+        "description": "Modification partielle d'une mission."
       },
       "RecordingAdminOut": {
         "properties": {
@@ -7032,6 +7919,21 @@
             "type": "string",
             "format": "date-time",
             "title": "Receivedat"
+          },
+          "levelDbfs": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leveldbfs"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
           },
           "speakerAgeRange": {
             "anyOf": [
@@ -7132,6 +8034,8 @@
           "durationMs",
           "recordedAt",
           "receivedAt",
+          "levelDbfs",
+          "attempts",
           "speakerAgeRange",
           "speakerGender",
           "speakerRegion",
@@ -7258,22 +8162,20 @@
       },
       "RegistrationOut": {
         "properties": {
+          "result": {
+            "$ref": "#/components/schemas/SyncResult"
+          },
           "contributor": {
             "$ref": "#/components/schemas/ContributorOut"
-          },
-          "deviceToken": {
-            "type": "string",
-            "title": "Devicetoken",
-            "description": "À envoyer dans l'en-tête X-Device-Token de chaque requête."
           }
         },
         "type": "object",
         "required": [
-          "contributor",
-          "deviceToken"
+          "result",
+          "contributor"
         ],
         "title": "RegistrationOut",
-        "description": "Réponse à l'inscription : le jeton n'est donné qu'une fois, le téléphone le garde."
+        "description": "Accusé de l'inscription : `accepte` (nouvelle) ou `deja_recu` (renvoi)."
       },
       "RejectionReason": {
         "type": "string",
@@ -7287,6 +8189,121 @@
         ],
         "title": "RejectionReason",
         "description": "Raison d'un « non », choisie par icône."
+      },
+      "RewardEventOut": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/RewardKind"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RewardStatus"
+          },
+          "recordingId": {
+            "type": "string",
+            "title": "Recordingid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "decidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "points",
+          "status",
+          "recordingId",
+          "createdAt",
+          "decidedAt"
+        ],
+        "title": "RewardEventOut",
+        "description": "Mouvement de points."
+      },
+      "RewardKind": {
+        "type": "string",
+        "enum": [
+          "enregistrement",
+          "validation",
+          "serie"
+        ],
+        "title": "RewardKind",
+        "description": "Origine des points (CHA-05, CHA-06)."
+      },
+      "RewardStatus": {
+        "type": "string",
+        "enum": [
+          "en_attente",
+          "confirme",
+          "annule"
+        ],
+        "title": "RewardStatus",
+        "description": "État des points (CHA-07)."
+      },
+      "RewardsOut": {
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/ContributorMode"
+          },
+          "pointsConfirmed": {
+            "type": "integer",
+            "title": "Pointsconfirmed"
+          },
+          "pointsPending": {
+            "type": "integer",
+            "title": "Pointspending",
+            "description": "Attendent que les voix soient jugées (CHA-07)."
+          },
+          "streakDays": {
+            "type": "integer",
+            "title": "Streakdays",
+            "description": "Jours consécutifs avec au moins une voix (série en cours)."
+          },
+          "spokeToday": {
+            "type": "boolean",
+            "title": "Spoketoday"
+          },
+          "nextStreakBonus": {
+            "type": "integer",
+            "title": "Nextstreakbonus",
+            "description": "Points de série du prochain jour (aujourd'hui s'il n'a pas parlé)."
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/RewardEventOut"
+            },
+            "type": "array",
+            "title": "Events"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "pointsConfirmed",
+          "pointsPending",
+          "streakDays",
+          "spokeToday",
+          "nextStreakBonus",
+          "events"
+        ],
+        "title": "RewardsOut",
+        "description": "Points et série, annoncés à la voix (CHA-05 à CHA-07)."
       },
       "RoleCreate": {
         "properties": {
@@ -7354,7 +8371,7 @@
           "isLocked": {
             "type": "boolean",
             "title": "Islocked",
-            "description": "Super-administrateur : toutes les permissions, non modifiables."
+            "description": "Administrateur : toutes les permissions, non modifiables."
           },
           "permissions": {
             "items": {
@@ -7487,7 +8504,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "RoleUpdate",
-        "description": "Modification d'un rôle : nom et description (rôle personnalisé), permissions (sauf Super-administrateur).\n\n`permissions` est la liste complète voulue, pas un ajout : la matrice envoie toutes les cases cochées."
+        "description": "Modification d'un rôle : nom et description (rôle personnalisé), permissions (sauf Administrateur).\n\n`permissions` est la liste complète voulue, pas un ajout : la matrice envoie toutes les cases cochées."
       },
       "StatusChange": {
         "properties": {
@@ -7609,58 +8626,6 @@
         "title": "SyncStatusOut",
         "description": "Éléments déjà reçus (à retirer de la file du téléphone)."
       },
-      "TaskOut": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "languageCode": {
-            "type": "string",
-            "title": "Languagecode"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/PromptKind"
-          },
-          "theme": {
-            "type": "string",
-            "title": "Theme"
-          },
-          "audioUrl": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Audiourl",
-            "description": "Consigne dite à voix haute."
-          },
-          "imageUrl": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Imageurl"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "languageCode",
-          "kind",
-          "theme",
-          "audioUrl"
-        ],
-        "title": "TaskOut",
-        "description": "Consigne envoyée au téléphone : une action, une voix, éventuellement une image."
-      },
       "TokenResponse": {
         "properties": {
           "accessToken": {
@@ -7724,7 +8689,7 @@
           "password"
         ],
         "title": "UserCreate",
-        "description": "Création d'un compte par un super-administrateur."
+        "description": "Création d'un compte par un administrateur."
       },
       "UserOut": {
         "properties": {
@@ -7893,15 +8858,40 @@
             "title": "Audiourl",
             "description": "À télécharger avec l'en-tête X-Device-Token."
           },
-          "prompt": {
+          "promptId": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/TaskOut"
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Promptid"
+          },
+          "imageUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imageurl",
+            "description": "Image de la mission, pour juger une description."
+          },
+          "promptAudioUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promptaudiourl",
+            "description": "Consigne de la mission dans la langue."
           }
         },
         "type": "object",
@@ -7910,7 +8900,9 @@
           "languageCode",
           "durationMs",
           "audioUrl",
-          "prompt"
+          "promptId",
+          "imageUrl",
+          "promptAudioUrl"
         ],
         "title": "ValidationTaskOut",
         "description": "Enregistrement à écouter puis juger (oui / non)."
@@ -7990,7 +8982,11 @@
     },
     {
       "name": "Application : Collecte",
-      "description": "Consignes, envoi des voix, écoutes, synchronisation."
+      "description": "Lots de missions, envoi des voix, écoutes, synchronisation."
+    },
+    {
+      "name": "Application : Challenger",
+      "description": "Compte par téléphone ou e-mail, points, série de jours."
     },
     {
       "name": "Authentification",
@@ -8005,8 +9001,8 @@
       "description": "Langues et guides vocaux."
     },
     {
-      "name": "Administration : Consignes",
-      "description": "Rédaction, audio, image, publication."
+      "name": "Administration : Missions",
+      "description": "Image, consigne audio par langue, quota, publication."
     },
     {
       "name": "Administration : Voix",
@@ -8018,7 +9014,7 @@
     },
     {
       "name": "Administration : Rôles et permissions",
-      "description": "Matrice permissions × rôles, rôles personnalisés (super-administrateur)."
+      "description": "Matrice permissions × rôles, rôles personnalisés (administrateur)."
     },
     {
       "name": "Administration : Journal",
