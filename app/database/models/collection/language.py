@@ -15,6 +15,7 @@ class Language(TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(80))  # nom en français : « Pular »
     native_name: Mapped[str] = mapped_column(String(80))  # nom dans la langue : « Pulaar »
     color: Mapped[str] = mapped_column(String(16), default="#2E7D32")  # couleur du gros bouton
+    name_audio_url: Mapped[str | None] = mapped_column(String(500))  # le nom de la langue, dit dans la langue
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
 

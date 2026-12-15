@@ -15,10 +15,10 @@ class LanguageRepository(BaseRepository[Language]):
     label = "Langue"
 
     async def list_ordered(self, *, active_only: bool) -> Sequence[Language]:
-        """Langues triées pour l'écran d'accueil (actives seulement côté application)."""
+        """Langues triées pour l'écran d'accueil (côté application : actives et avec l'audio de leur nom)."""
         stmt = select(Language).order_by(Language.sort_order, Language.name)
         if active_only:
-            stmt = stmt.where(Language.is_active.is_(True))
+            stmt = stmt.where(Language.is_active.is_(True), Language.name_audio_url.is_not(None))
         return (await self.session.execute(stmt)).scalars().all()
 
 

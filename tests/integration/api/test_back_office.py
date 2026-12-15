@@ -100,3 +100,46 @@ async def test_review_dashboard_and_export(
     ).status_code == 403
     contributors = (await client.get("/api/v1/admin/contributors", headers=analyst_headers)).json()
     assert contributors["total"] == 1 and contributors["items"][0]["recordingsCount"] == 1
+
+
+MP3 = b"ID3\x03\x00\x00\x00\x00\x00\x00" + b"\xff\xfb\x90\x00" + b"\x00" * 64
+
+
+async def test_language_cannot_open_without_name_audio(client: AsyncClient, linguist_headers: dict) -> None:
+    draft = await client.post(
+        "/api/v1/admin/languages",
+        headers=linguist_headers,
+        json={"code": "kpe", "name": "Kpelle", "nativeName": "Kpɛlɛwoo"},
+    )
+    assert draft.status_code == 201
+    assert draft.json()["isActive"] is False and draft.json()["nameAudioUrl"] is None
+    refused = await client.patch("/api/v1/admin/languages/kpe", headers=linguist_headers, json={"isActive": True})
+    assert refused.status_code == 422 and refused.json()["error"]["details"]["missing"] == ["nameAudio"]
+    open_at_creation = await client.post(
+        "/api/v1/admin/languages",
+        headers=linguist_headers,
+        json={"code": "zzz", "name": "Zzz", "nativeName": "Zzz", "isActive": True},
+    )
+    assert open_at_creation.status_code == 422
+    # Brouillon sans audio : absent de la liste de l'application et de son paquet
+    assert "kpe" not in [lang["code"] for lang in (await client.get("/api/v1/languages")).json()]
+    assert (await client.get("/api/v1/languages/kpe/pack")).status_code == 404
+
+    sent = await client.put(
+        "/api/v1/admin/languages/kpe/name-audio",
+        headers=linguist_headers,
+        files={"file": ("nom.mp3", MP3, "audio/mpeg")},
+    )
+    assert sent.status_code == 200 and sent.json()["nameAudioUrl"].startswith("/media/languages/kpe/")
+    opened = await client.patch("/api/v1/admin/languages/kpe", headers=linguist_headers, json={"isActive": True})
+    assert opened.status_code == 200
+    listed = {lang["code"]: lang for lang in (await client.get("/api/v1/languages")).json()}
+    assert listed["kpe"]["nameAudioUrl"] == sent.json()["nameAudioUrl"]
+    served = await client.get(sent.json()["nameAudioUrl"])
+    assert served.status_code == 200 and served.content == MP3
+
+    # Une langue ouverte garde son audio ; fermée, on peut le retirer
+    assert (await client.delete("/api/v1/admin/languages/kpe/name-audio", headers=linguist_headers)).status_code == 422
+    await client.patch("/api/v1/admin/languages/kpe", headers=linguist_headers, json={"isActive": False})
+    removed = await client.delete("/api/v1/admin/languages/kpe/name-audio", headers=linguist_headers)
+    assert removed.status_code == 200 and removed.json()["nameAudioUrl"] is None

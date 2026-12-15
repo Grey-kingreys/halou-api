@@ -24,16 +24,38 @@ async def list_languages(_: Reader, session: DbSession) -> list:
     return list(await LanguageService(session).list(active_only=False))
 
 
-@router.post("", response_model=LanguageAdminOut, status_code=status.HTTP_201_CREATED, responses=error_responses(409))
+@router.post(
+    "", response_model=LanguageAdminOut, status_code=status.HTTP_201_CREATED, responses=error_responses(409, 422)
+)
 async def create_language(payload: LanguageCreate, user: Manager, session: DbSession) -> object:
-    """Ajoute une langue (code ISO 639-3, ex. « kpe » pour le kpelle)."""
+    """Ajoute une langue (code ISO 639-3, ex. « kpe » pour le kpelle), en brouillon par défaut.
+
+    L'ouvrir (`isActive: true`) demande l'audio de son nom : 422 avec `details.missing` sinon.
+    """
     return await LanguageService(session).create(payload, user)
 
 
-@router.patch("/{code}", response_model=LanguageAdminOut, responses=error_responses(404))
+@router.patch("/{code}", response_model=LanguageAdminOut, responses=error_responses(404, 422))
 async def update_language(code: str, payload: LanguageUpdate, user: Manager, session: DbSession) -> object:
-    """Modifie une langue ; `isActive: false` ferme la collecte sans rien supprimer."""
+    """Modifie une langue ; `isActive: false` ferme la collecte sans rien supprimer ; `isActive: true` exige l'audio du nom."""
     return await LanguageService(session).update(code, payload, user)
+
+
+@router.put("/{code}/name-audio", response_model=LanguageAdminOut, responses=error_responses(404, 422))
+async def put_name_audio(
+    code: str,
+    user: Manager,
+    session: DbSession,
+    file: Annotated[UploadFile, File(description="Le nom de la langue, dit dans la langue par un locuteur natif.")],
+) -> object:
+    """Téléverse ou remplace l'audio du nom de la langue (obligatoire pour ouvrir la langue)."""
+    return await LanguageService(session).put_name_audio(code, file, user)
+
+
+@router.delete("/{code}/name-audio", response_model=LanguageAdminOut, responses=error_responses(404, 422))
+async def delete_name_audio(code: str, user: Manager, session: DbSession) -> object:
+    """Retire l'audio du nom (refusé tant que la langue est ouverte)."""
+    return await LanguageService(session).delete_name_audio(code, user)
 
 
 @router.get("/{code}/voice-guides", response_model=list[VoiceGuideOut], responses=error_responses(404))

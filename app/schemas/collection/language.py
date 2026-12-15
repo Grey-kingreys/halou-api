@@ -12,11 +12,16 @@ class LanguageOut(ORMModel):
     name: str = Field(examples=["Pular"])
     native_name: str = Field(examples=["Pulaar"])
     color: str = Field(examples=["#2E7D32"])
+    name_audio_url: str = Field(
+        description="Audio du nom de la langue, dit dans la langue (écran « Choisissez votre langue »).",
+        examples=["/media/languages/fuf/name-3fa9c1.mp3"],
+    )
 
 
 class LanguageAdminOut(LanguageOut):
-    """Langue vue par le back-office."""
+    """Langue vue par le back-office (`nameAudioUrl` est vide tant que l'audio n'est pas envoyé)."""
 
+    name_audio_url: str | None = Field(default=None, description="Audio du nom de la langue, ou null s'il manque.")
     is_active: bool
     sort_order: int
 
@@ -28,7 +33,9 @@ class LanguageCreate(InputModel):
     name: str = Field(min_length=2, max_length=80)
     native_name: str = Field(min_length=2, max_length=80)
     color: str = Field(default="#2E7D32", pattern=r"^#[0-9A-Fa-f]{6}$")
-    is_active: bool = True
+    is_active: bool = Field(
+        default=False, description="Une langue naît en brouillon : l'activer demande l'audio de son nom."
+    )
     sort_order: int = Field(default=0, ge=0, le=1000)
 
 

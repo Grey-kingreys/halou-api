@@ -27,7 +27,9 @@ async def _send(client: AsyncClient, headers: dict, recording_id: str | None = N
 async def test_languages_and_offline_pack(client: AsyncClient, seeded: None) -> None:
     languages = (await client.get("/api/v1/languages")).json()
     assert [lang["code"] for lang in languages] == ["fuf", "sus", "emk"]
+    assert all(lang["nameAudioUrl"].startswith("/media/languages/") for lang in languages)
     pack = (await client.get("/api/v1/languages/fuf/pack")).json()
+    assert pack["language"]["nameAudioUrl"] == "/media/languages/fuf/name.mp3"
     assert pack["language"]["nativeName"] == "Pulaar"
     assert "appuyer_pour_parler" in pack["missingVoiceGuides"]
     assert {o["code"] for o in pack["options"]["genders"]} == {"femme", "homme", "non_precise"}

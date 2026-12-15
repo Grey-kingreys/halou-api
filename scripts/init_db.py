@@ -1,4 +1,4 @@
-"""Ce fichier sert à initialiser la base : migrations, rôles, compte super-administrateur et les trois langues.
+"""Ce fichier sert à initialiser la base : migrations, rôles, compte super-administrateur et les trois langues (avec l'audio de leur nom).
 
 Usage : `uv run python scripts/init_db.py` (idempotent : peut être relancé sans risque).
 Variables : ADMIN_EMAIL, ADMIN_PASSWORD (obligatoire hors développement), ADMIN_NAME.
@@ -6,6 +6,7 @@ Variables : ADMIN_EMAIL, ADMIN_PASSWORD (obligatoire hors développement), ADMIN
 
 import asyncio
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -35,6 +36,9 @@ LANGUAGES = (
     {"code": "sus", "name": "Soussou", "native_name": "Sosoxui", "color": "#1565C0", "sort_order": 2},
     {"code": "emk", "name": "Malinké", "native_name": "Maninkakan", "color": "#EF6C00", "sort_order": 3},
 )
+
+# Audio of each language name, said in the language (recorded by the team, copied from the PWA)
+NAME_AUDIO_DIR = Path(__file__).resolve().parent / "demo_audio"
 
 DEV_ADMIN_PASSWORD = "ChangeMoi!2026"
 
@@ -70,8 +74,17 @@ async def ensure_roles_and_admin() -> None:
                 await roles.create(name=str(name), description=description, permission_overrides={})
         languages = LanguageRepository(session)
         for language in LANGUAGES:
-            if await languages.get(language["code"]) is None:
-                await languages.create(**language)
+            existing = await languages.get(language["code"])
+            if existing is None:
+                existing = await languages.create(**language)
+            source = NAME_AUDIO_DIR / f"{language['code']}.mp3"
+            if existing.name_audio_url is None and source.exists():
+                target = settings.MEDIA_ROOT / "languages" / language["code"]
+                target.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source, target / "name.mp3")
+                await languages.update(
+                    existing, name_audio_url=f"{settings.MEDIA_URL}/languages/{language['code']}/name.mp3"
+                )
         users = UserRepository(session)
         email = os.environ.get("ADMIN_EMAIL", "admin@kumakaan.gn").lower()
         if await users.get_by_email(email) is None:

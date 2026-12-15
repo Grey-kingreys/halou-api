@@ -68,7 +68,7 @@ class LanguageService:
         self.audit = AuditService(session)
 
     async def list(self, *, active_only: bool = True) -> Sequence[Language]:
-        """Langues (actives seulement pour l'application)."""
+        """Langues (pour l'application : actives et avec l'audio de leur nom, sinon le bouton serait muet)."""
         return await self.languages.list_ordered(active_only=active_only)
 
     async def get_active(self, code: str) -> Language:
@@ -81,6 +81,8 @@ class LanguageService:
     async def pack(self, code: str) -> dict:
         """Paquet hors connexion d'une langue : guides vocaux et listes de choix."""
         language = await self.get_active(code)
+        if language.name_audio_url is None:
+            raise NotFoundError("Langue introuvable ou fermée à la collecte.", details={"code": code})
         guides = {g.key: g.audio_url for g in await self.guides.for_language(code)}
         return {
             "language": language,
@@ -95,6 +97,8 @@ class LanguageService:
         """Ajoute une langue."""
         if await self.languages.get(payload.code) is not None:
             raise ConflictError("Cette langue existe déjà.", details={"code": payload.code})
+        if payload.is_active:
+            self._require_name_audio(payload.code, None)
         language = await self.languages.create(**payload.model_dump())
         await self._log(user, AuditAction.CREATE, language.name)
         return language
@@ -102,9 +106,40 @@ class LanguageService:
     async def update(self, code: str, payload: LanguageUpdate, user: AuthenticatedUser) -> Language:
         """Modifie une langue (désactiver = fermer la collecte sans rien supprimer)."""
         language = await self.languages.get_or_404(code)
+        if payload.is_active:
+            self._require_name_audio(code, language.name_audio_url)
         await self.languages.update(language, **payload.model_dump(exclude_unset=True))
         await self._log(user, AuditAction.UPDATE, language.name)
         return language
+
+    async def put_name_audio(self, code: str, upload: UploadFile, user: AuthenticatedUser) -> Language:
+        """Téléverse (ou remplace) l'audio du nom de la langue."""
+        language = await self.languages.get_or_404(code)
+        url = await save_public_media(upload, "audio", f"languages/{code}")
+        await self.languages.update(language, name_audio_url=url)
+        await self._log(user, AuditAction.UPDATE, f"{code}/nom")
+        return language
+
+    async def delete_name_audio(self, code: str, user: AuthenticatedUser) -> Language:
+        """Retire l'audio du nom ; refusé tant que la langue est active (son bouton serait muet)."""
+        language = await self.languages.get_or_404(code)
+        if language.is_active:
+            raise ValidationError(
+                "Fermez d'abord la langue : une langue ouverte doit garder l'audio de son nom.",
+                details={"code": code, "missing": ["nameAudio"]},
+            )
+        await self.languages.update(language, name_audio_url=None)
+        await self._log(user, AuditAction.DELETE, f"{code}/nom")
+        return language
+
+    @staticmethod
+    def _require_name_audio(code: str, name_audio_url: str | None) -> None:
+        """Refuse d'ouvrir une langue dont le nom n'a pas été enregistré."""
+        if name_audio_url is None:
+            raise ValidationError(
+                "Impossible d'ouvrir cette langue : enregistrez d'abord l'audio de son nom, dit dans la langue.",
+                details={"code": code, "missing": ["nameAudio"]},
+            )
 
     async def list_guides(self, code: str) -> Sequence[VoiceGuide]:
         """Guides vocaux d'une langue."""

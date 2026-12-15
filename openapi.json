@@ -2077,7 +2077,7 @@
           "Administration : Langues"
         ],
         "summary": "Create Language",
-        "description": "Ajoute une langue (code ISO 639-3, ex. « kpe » pour le kpelle).",
+        "description": "Ajoute une langue (code ISO 639-3, ex. « kpe » pour le kpelle), en brouillon par défaut.\n\nL'ouvrir (`isActive: true`) demande l'audio de son nom : 422 avec `details.missing` sinon.",
         "operationId": "create_language_api_v1_admin_languages_post",
         "requestBody": {
           "content": {
@@ -2174,7 +2174,7 @@
           "Administration : Langues"
         ],
         "summary": "Update Language",
-        "description": "Modifie une langue ; `isActive: false` ferme la collecte sans rien supprimer.",
+        "description": "Modifie une langue ; `isActive: false` ferme la collecte sans rien supprimer ; `isActive: true` exige l'audio du nom.",
         "operationId": "update_language_api_v1_admin_languages__code__patch",
         "security": [
           {
@@ -2202,6 +2202,210 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LanguageAdminOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/languages/{code}/name-audio": {
+      "put": {
+        "tags": [
+          "Administration : Langues"
+        ],
+        "summary": "Put Name Audio",
+        "description": "Téléverse ou remplace l'audio du nom de la langue (obligatoire pour ouvrir la langue).",
+        "operationId": "put_name_audio_api_v1_admin_languages__code__name_audio_put",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_put_name_audio_api_v1_admin_languages__code__name_audio_put"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LanguageAdminOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Administration : Langues"
+        ],
+        "summary": "Delete Name Audio",
+        "description": "Retire l'audio du nom (refusé tant que la langue est ouverte).",
+        "operationId": "delete_name_audio_api_v1_admin_languages__code__name_audio_delete",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -5473,6 +5677,21 @@
         "title": "AuditLogOut",
         "description": "Entrée du journal d'audit."
       },
+      "Body_put_name_audio_api_v1_admin_languages__code__name_audio_put": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Le nom de la langue, dit dans la langue par un locuteur natif."
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_put_name_audio_api_v1_admin_languages__code__name_audio_put"
+      },
       "Body_put_voice_guide_api_v1_admin_languages__code__voice_guides__key__put": {
         "properties": {
           "file": {
@@ -6449,6 +6668,18 @@
               "#2E7D32"
             ]
           },
+          "nameAudioUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nameaudiourl",
+            "description": "Audio du nom de la langue, ou null s'il manque."
+          },
           "isActive": {
             "type": "boolean",
             "title": "Isactive"
@@ -6468,7 +6699,7 @@
           "sortOrder"
         ],
         "title": "LanguageAdminOut",
-        "description": "Langue vue par le back-office."
+        "description": "Langue vue par le back-office (`nameAudioUrl` est vide tant que l'audio n'est pas envoyé)."
       },
       "LanguageCreate": {
         "properties": {
@@ -6503,7 +6734,8 @@
           "isActive": {
             "type": "boolean",
             "title": "Isactive",
-            "default": true
+            "description": "Une langue naît en brouillon : l'activer demande l'audio de son nom.",
+            "default": false
           },
           "sortOrder": {
             "type": "integer",
@@ -6552,6 +6784,14 @@
             "examples": [
               "#2E7D32"
             ]
+          },
+          "nameAudioUrl": {
+            "type": "string",
+            "title": "Nameaudiourl",
+            "description": "Audio du nom de la langue, dit dans la langue (écran « Choisissez votre langue »).",
+            "examples": [
+              "/media/languages/fuf/name-3fa9c1.mp3"
+            ]
           }
         },
         "type": "object",
@@ -6559,7 +6799,8 @@
           "code",
           "name",
           "nativeName",
-          "color"
+          "color",
+          "nameAudioUrl"
         ],
         "title": "LanguageOut",
         "description": "Langue proposée sur l'écran d'accueil (un gros bouton de couleur par langue)."

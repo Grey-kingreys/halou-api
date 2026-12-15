@@ -110,9 +110,30 @@ async def seeded(db: None) -> None:
             s.add(m.User(email=email, full_name=name, hashed_password=hash_password(PASSWORD), role_id=roles[role].id))
         s.add_all(
             [
-                m.Language(code="fuf", name="Pular", native_name="Pulaar", color="#2E7D32", sort_order=1),
-                m.Language(code="sus", name="Soussou", native_name="Sosoxui", color="#1565C0", sort_order=2),
-                m.Language(code="emk", name="Malinké", native_name="Maninkakan", color="#EF6C00", sort_order=3),
+                m.Language(
+                    code="fuf",
+                    name="Pular",
+                    native_name="Pulaar",
+                    color="#2E7D32",
+                    sort_order=1,
+                    name_audio_url="/media/languages/fuf/name.mp3",
+                ),
+                m.Language(
+                    code="sus",
+                    name="Soussou",
+                    native_name="Sosoxui",
+                    color="#1565C0",
+                    sort_order=2,
+                    name_audio_url="/media/languages/sus/name.mp3",
+                ),
+                m.Language(
+                    code="emk",
+                    name="Malinké",
+                    native_name="Maninkakan",
+                    color="#EF6C00",
+                    sort_order=3,
+                    name_audio_url="/media/languages/emk/name.mp3",
+                ),
             ]
         )
         await s.flush()

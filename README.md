@@ -31,6 +31,12 @@ uv run uvicorn app.main:app --reload --port 4100
 - Données de démo (`scripts/seed_demo.py`) : par langue, 3 consignes « décrire une image » publiées (photos de
   `scripts/demo_images/`, crédits dans `scripts/demo_images/CREDITS.md`) et une consigne texte ; compte de démo créé si `DEMO_ADMIN_EMAIL` et `DEMO_ADMIN_PASSWORD`
   sont renseignés dans `.env`.
+- Audio du nom de la langue : chaque langue porte l'audio de son nom, dit dans la langue (`nameAudioUrl`), obligatoire
+  pour l'ouvrir. Une nouvelle langue naît en brouillon ; `PUT /admin/languages/{code}/name-audio` (multipart `file`) envoie
+  ou remplace l'audio, puis `PATCH /admin/languages/{code}` avec `isActive: true` l'ouvre (sans audio : 422,
+  `details.missing = ["nameAudio"]`). `DELETE .../name-audio` le retire, langue fermée seulement. `GET /languages` ne
+  liste que les langues ouvertes avec audio. `scripts/init_db.py` rattache les 3 enregistrements de l'équipe
+  (`scripts/demo_audio/`, copiés de la PWA) aux langues `fuf`, `sus` et `emk`, sans écraser un audio déjà présent.
 - Mode Challenger : `POST /me/challenger/code` envoie un code à 6 chiffres (email par SMTP, SMS simulé),
   `POST /me/challenger/confirm` le vérifie et passe le téléphone en Challenger ; un numéro ou une email n'appartient
   qu'à un compte, un second téléphone qui confirme le même contact rejoint ce compte (voix et points

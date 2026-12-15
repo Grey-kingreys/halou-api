@@ -8,7 +8,7 @@ un guide vocal.
 
 | Étape | Appel | À garder sur le téléphone |
 | --- | --- | --- |
-| Écran « Choisissez votre langue » | `GET /api/v1/languages` | Langues (nom, nom natif, couleur) |
+| Écran « Choisissez votre langue » | `GET /api/v1/languages` | Langues : `code`, `name`, `nativeName`, `color` et `nameAudioUrl` (le nom de la langue, dit dans la langue : à jouer sur chaque bouton, à télécharger). Seules les langues ouvertes qui ont cet audio sont listées |
 | Paquet de la langue choisie | `GET /api/v1/languages/{code}/pack` | `voiceGuides` (télécharger chaque fichier audio), `options`, `consentVersion` |
 | Consentement | L'application joue `explication_consentement` puis `demande_consentement` | Réponse (« oui » dit ou bouton vert) |
 | Inscription | `POST /api/v1/contributors` | **`deviceToken`**, donné une seule fois |
@@ -28,6 +28,7 @@ POST /api/v1/contributors
 Âge, genre et région sont **facultatifs** : un écran par question, des icônes, un guide vocal
 (`choisir_age`, puis `age_18_24`…), et un bouton « passer ». Aucun champ d'identité n'est accepté (422).
 
+Le nom de chaque langue est dit par un audio obligatoire (`nameAudioUrl`, aussi dans `language` du paquet) : une langue sans cet audio n'apparaît pas.
 `missingVoiceGuides` liste les guides pas encore enregistrés : afficher l'icône seule en attendant.
 
 ## 2. Enregistrer (hors connexion)
