@@ -133,6 +133,53 @@ async def test_community_validation_reaches_consensus(client: AsyncClient, devic
     assert recording_id in after.text
 
 
+async def test_listening_and_voting_stay_in_own_language(
+    client: AsyncClient, device: dict, admin_headers: dict
+) -> None:
+    pular_id = (await _send(client, device)).json()["id"]
+    soussou_author = await register_device(client, "sus")
+    soussou_id = str(uuid.uuid4())
+    sent = await client.post(
+        "/api/v1/recordings",
+        headers=soussou_author,
+        data={
+            "id": soussou_id,
+            "durationMs": "1500",
+            "recordedAt": datetime.now(UTC).isoformat(),
+            "languageCode": "sus",
+        },
+        files={"file": ("voix.wav", make_wav(), "audio/wav")},
+    )
+    assert sent.status_code == 201
+
+    listener = await register_device(client, "fuf")
+    tasks = (await client.get("/api/v1/validation-tasks", headers=listener)).json()
+    assert [t["id"] for t in tasks] == [pular_id]
+    # Asking for another language is refused, never served
+    other = await client.get("/api/v1/validation-tasks?languageCode=sus", headers=listener)
+    assert other.status_code == 422 and other.json()["error"]["details"]["field"] == "languageCode"
+    same = await client.get("/api/v1/validation-tasks?languageCode=fuf", headers=listener)
+    assert [t["id"] for t in same.json()] == [pular_id]
+
+    # Voting on a Soussou voice is refused and counts nothing; the batch itself does not fail
+    batch = {
+        "items": [
+            {"id": str(uuid.uuid4()), "recordingId": soussou_id, "vote": "oui"},
+            {"id": str(uuid.uuid4()), "recordingId": pular_id, "vote": "oui"},
+        ]
+    }
+    items = (await client.post("/api/v1/validations", headers=listener, json=batch)).json()["items"]
+    assert (items[0]["result"], items[0]["code"]) == ("refuse", "autre_langue")
+    assert items[1]["result"] == "accepte"
+    detail = (await client.get(f"/api/v1/admin/recordings/{soussou_id}", headers=admin_headers)).json()
+    assert detail["votesYes"] == 0 and detail["votesNo"] == 0
+
+    # Changing language moves the rules along
+    assert (await client.patch("/api/v1/me", headers=listener, json={"languageCode": "sus"})).status_code == 200
+    tasks = (await client.get("/api/v1/validation-tasks", headers=listener)).json()
+    assert [t["id"] for t in tasks] == [soussou_id]
+
+
 async def test_withdrawal_deletes_voices_and_revokes_token(
     client: AsyncClient, device: dict, admin_headers: dict
 ) -> None:

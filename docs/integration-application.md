@@ -70,7 +70,10 @@ Supprimer de la file tout ce qui est déjà reçu, n'envoyer que le reste.
 
 ## 3. Écouter et juger les voix des autres
 
-1. `GET /api/v1/validation-tasks?limit=10` → voix de la même langue, jamais les siennes.
+1. `GET /api/v1/validation-tasks?limit=10` → voix de la même langue, jamais les siennes. Règle de langue :
+   on n'écoute et on ne juge que des voix de sa propre langue (celle du profil, qui suit un `PATCH /api/v1/me`).
+   Ne pas envoyer `languageCode` : une autre langue que la sienne est refusée (422, `details.field` =
+   `languageCode`).
 2. Télécharger `audioUrl` **avec l'en-tête `X-Device-Token`** (les voix ne sont pas publiques).
 3. Jouer `ecouter_et_juger` → deux gros boutons : ✅ / ❌ ; pour ❌, une rangée d'icônes de raison (facultatif).
 4. Mettre l'avis en file avec son propre UUID, puis envoyer par lots :
@@ -82,7 +85,7 @@ POST /api/v1/validations
 ```
 
 Chaque avis a son résultat : `accepte` et `deja_recu` → supprimer ; `refuse` → supprimer aussi (raison dans
-`code` : `propre_enregistrement`, `enregistrement_introuvable`, `enregistrement_retire`).
+`code` : `propre_enregistrement`, `autre_langue`, `enregistrement_introuvable`, `enregistrement_retire`).
 
 ## 4. Encourager, et respecter le droit de retrait
 

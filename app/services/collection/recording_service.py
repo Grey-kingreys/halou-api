@@ -144,9 +144,15 @@ class RecordingService:
     async def validation_tasks(
         self, contributor: Contributor, language_code: str | None, limit: int
     ) -> Sequence[Recording]:
-        """Voix d'autres personnes à écouter dans la langue du contributeur."""
+        """Voix d'autres personnes à écouter, toujours dans la langue du contributeur.
+
+        Raises:
+            ValidationError: une autre langue que celle du contributeur est demandée.
+        """
+        if language_code and language_code != contributor.language_code:
+            raise ValidationError("On n'écoute que des voix de sa propre langue.", details={"field": "languageCode"})
         return await self.recordings.validation_tasks(
-            language_code=language_code or contributor.language_code,
+            language_code=contributor.language_code,
             contributor_id=contributor.id,
             limit=min(limit, settings.TASKS_BATCH_MAX),
         )
@@ -180,6 +186,8 @@ class RecordingService:
             return SyncResult.REFUSED, "enregistrement_introuvable"
         if recording.contributor_id == contributor.id:
             return SyncResult.REFUSED, "propre_enregistrement"
+        if recording.language_code != contributor.language_code:
+            return SyncResult.REFUSED, "autre_langue"
         if await self.validations.get_by_listener(recording.id, contributor.id) is not None:
             return SyncResult.ALREADY_RECEIVED, "deja_ecoute"
         if recording.status == RecordingStatus.WITHDRAWN:
