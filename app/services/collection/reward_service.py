@@ -11,6 +11,7 @@ Rules:
 
 from collections.abc import Sequence
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authentication import AuthenticatedUser
@@ -88,18 +89,22 @@ class RewardService:
         if balance < offer.cost_points:
             raise InsufficientPointsError(details={"confirmedPoints": balance, "costPoints": offer.cost_points})
 
+        try:
+            async with self.session.begin_nested():
+                redemption = await self.redemptions.create(
+                    id=redemption_id,
+                    contributor_id=contributor.id,
+                    account_id=account_id,
+                    offer_id=offer.id,
+                    offer_title=offer.title,
+                    display_value=offer.display_value,
+                    points=offer.cost_points,
+                    status=RedemptionStatus.PENDING,
+                )
+        except IntegrityError:  # same identifier sent at the same time by another account
+            raise ConflictError("Cet identifiant de demande est déjà utilisé.", details={"id": redemption_id}) from None
         if offer.stock is not None:
             offer.stock -= 1
-        redemption = await self.redemptions.create(
-            id=redemption_id,
-            contributor_id=contributor.id,
-            account_id=account_id,
-            offer_id=offer.id,
-            offer_title=offer.title,
-            display_value=offer.display_value,
-            points=offer.cost_points,
-            status=RedemptionStatus.PENDING,
-        )
         await self.points.debit_for(redemption)
         return {
             "result": SyncResult.ACCEPTED,

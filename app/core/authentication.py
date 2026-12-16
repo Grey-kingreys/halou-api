@@ -83,7 +83,14 @@ async def authenticate(session: AsyncSession, email: str, password: str, ip: str
 
     if user is None:
         dummy_verify()  # même durée de réponse qu'un compte existant
-    if user is None or not user.is_active or not verify_password(password, user.hashed_password):
+    if user is not None and user.hashed_password is None:
+        dummy_verify()  # invited account without password yet: same answer and timing as a wrong password
+    if (
+        user is None
+        or not user.is_active
+        or user.hashed_password is None
+        or not verify_password(password, user.hashed_password)
+    ):
         if user is not None:
             last_failure = as_utc(user.last_failed_login_at)
             # Échecs anciens oubliés : quelques fautes de frappe dans le mois ne verrouillent pas le compte

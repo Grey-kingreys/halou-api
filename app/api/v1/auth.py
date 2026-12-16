@@ -13,8 +13,17 @@ from app.core.rate_limiting import client_ip, rate_limit
 from app.core.security import hash_password, verify_password
 from app.database.repositories.common.user_repository import UserRepository
 from app.schemas.common.base import Message
-from app.schemas.common.user import LoginRequest, MeOut, PasswordChange, RefreshRequest, TokenResponse
+from app.schemas.common.user import (
+    InvitationAccept,
+    InvitationInfo,
+    LoginRequest,
+    MeOut,
+    PasswordChange,
+    RefreshRequest,
+    TokenResponse,
+)
 from app.services.common.audit_service import AuditService
+from app.services.common.invitation_service import InvitationService
 
 
 router = APIRouter(prefix="/auth", tags=["Authentification"])
@@ -40,6 +49,57 @@ async def login(payload: LoginRequest, request: Request, session: DbSession) -> 
         Les jetons d'accès et de rafraîchissement.
     """
     user = await authenticate(session, payload.email, payload.password, client_ip(request))
+    return issue_tokens(user)
+
+
+@router.get(
+    "/invitation",
+    response_model=InvitationInfo,
+    dependencies=[Depends(rate_limit(10, "invitation"))],
+    responses=error_responses(404),
+)
+async def get_invitation(token: str, session: DbSession) -> dict:
+    """Vérifie un lien d'invitation et dit à qui il est destiné (public, 10 appels par minute et par IP au plus).
+
+    \f
+
+    Args:
+        token: jeton du lien reçu par email.
+        session: session de base de données de la requête.
+
+    Returns:
+        L'e-mail et le nom de la personne invitée.
+
+    Raises:
+        InvalidInvitationError: lien inconnu, périmé ou déjà utilisé (code `invitation_invalide`).
+    """
+    user = await InvitationService(session).get_valid_user(token)
+    return {"email": user.email, "full_name": user.full_name}
+
+
+@router.post(
+    "/invitation/accept",
+    response_model=TokenResponse,
+    dependencies=[Depends(rate_limit(10, "invitation"))],
+    responses=error_responses(404),
+)
+async def accept_invitation(payload: InvitationAccept, request: Request, session: DbSession) -> dict:
+    """Enregistre le mot de passe choisi et ouvre la session (même réponse que la connexion).
+
+    \f
+
+    Args:
+        payload: jeton du lien et mot de passe choisi.
+        request: requête en cours (adresse IP).
+        session: session de base de données de la requête.
+
+    Returns:
+        Les jetons d'accès et de rafraîchissement.
+
+    Raises:
+        InvalidInvitationError: lien inconnu, périmé ou déjà utilisé (code `invitation_invalide`).
+    """
+    user = await InvitationService(session).accept(payload.token, payload.password, client_ip(request))
     return issue_tokens(user)
 
 
@@ -123,7 +183,7 @@ async def change_password(payload: PasswordChange, user: CurrentUser, session: D
         AuthenticationError: mot de passe actuel incorrect.
     """
     db_user = await UserRepository(session).get_or_404(user.id)
-    if not verify_password(payload.current_password, db_user.hashed_password):
+    if db_user.hashed_password is None or not verify_password(payload.current_password, db_user.hashed_password):
         raise AuthenticationError("Mot de passe actuel incorrect.")
     db_user.hashed_password = hash_password(payload.new_password)
     await AuditService(session).log(

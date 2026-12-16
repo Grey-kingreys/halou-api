@@ -2,11 +2,13 @@
 
 import uuid
 
+import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
 
 import app.database.models as m
 from app.core.constants import PointKind
+from app.database.repositories.collection.reward_repository import RedemptionRepository
 from app.database.session import session_scope
 from app.services.collection.contributor_service import hash_device_token
 from tests.conftest import register_challenger, register_device
@@ -110,6 +112,30 @@ async def test_redemption_debits_and_is_idempotent(client: AsyncClient, admin_he
     stolen = await _redeem(client, stranger, offer["id"], request_id)
     assert stolen.status_code == 409
     assert await _balance(client, stranger) == 100
+
+
+async def test_same_identifier_sent_at_once_by_two_accounts_is_a_conflict(
+    client: AsyncClient, admin_headers: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    offer = await _offer(client, admin_headers, stock=5)
+    first, second = await register_challenger(client), await register_challenger(client)
+    await _give_points(first, 100)
+    await _give_points(second, 100)
+    request_id = str(uuid.uuid4())
+    assert (await _redeem(client, first, offer["id"], request_id)).status_code == 201
+
+    # The second request does not see the first one yet (both checked before either was written)
+    async def not_seen_yet(self: RedemptionRepository, redemption_id: str) -> None:
+        return None
+
+    monkeypatch.setattr(RedemptionRepository, "get", not_seen_yet)
+    clash = await _redeem(client, second, offer["id"], request_id)
+    monkeypatch.undo()
+    assert clash.status_code == 409, clash.text
+    assert clash.json()["error"]["code"] == "conflit"
+    assert await _balance(client, second) == 100
+    offers = (await client.get(f"{ADMIN}/offers", headers=admin_headers)).json()
+    assert next(o for o in offers if o["id"] == offer["id"])["stock"] == 4
 
 
 async def test_redemption_refused_when_balance_too_low(client: AsyncClient, admin_headers: dict) -> None:

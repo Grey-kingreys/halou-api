@@ -192,6 +192,151 @@
         }
       }
     },
+    "/api/v1/auth/invitation": {
+      "get": {
+        "tags": [
+          "Authentification"
+        ],
+        "summary": "Get Invitation",
+        "description": "Vérifie un lien d'invitation et dit à qui il est destiné (public, 10 appels par minute et par IP au plus).",
+        "operationId": "get_invitation_api_v1_auth_invitation_get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/invitation/accept": {
+      "post": {
+        "tags": [
+          "Authentification"
+        ],
+        "summary": "Accept Invitation",
+        "description": "Enregistre le mot de passe choisi et ouvre la session (même réponse que la connexion).",
+        "operationId": "accept_invitation_api_v1_auth_invitation_accept_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationAccept"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/refresh": {
       "post": {
         "tags": [
@@ -1189,6 +1334,93 @@
         ]
       }
     },
+    "/api/v1/me/profile": {
+      "put": {
+        "tags": [
+          "Application : Challenger"
+        ],
+        "summary": "Save Challenger Profile",
+        "description": "Enregistre le nom, la tranche d'âge, le genre et la région du compte Challenger.\n\nLe profil suit la personne sur ses autres téléphones. Les valeurs de `ageRange`, `gender` et `region` sont\ncelles de `GET /profile-options`. Un téléphone sans compte reçoit `compte_requis` (403).",
+        "operationId": "save_challenger_profile_api_v1_me_profile_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChallengerProfileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContributorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
     "/api/v1/me/points": {
       "get": {
         "tags": [
@@ -2100,13 +2332,202 @@
         ]
       }
     },
+    "/api/v1/admin/dataset": {
+      "get": {
+        "tags": [
+          "Administration : Tableau de bord"
+        ],
+        "summary": "List Dataset",
+        "description": "Voix du jeu de données, les plus récentes d'abord : les colonnes du CSV d'export, en JSON.\n\nMêmes filtres et même droit que les exports CSV et ZIP, qui contiennent exactement ces lignes. Les voix retirées\nn'apparaissent jamais. `audioUrl` est l'adresse d'écoute (avec le jeton du back-office).",
+        "operationId": "list_dataset_api_v1_admin_dataset_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 12,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "languageCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Code de la langue (toutes si absent).",
+              "title": "Languagecode"
+            },
+            "description": "Code de la langue (toutes si absent)."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RecordingStatus",
+              "description": "Statut des voix (valide par défaut).",
+              "default": "valide"
+            },
+            "description": "Statut des voix (valide par défaut)."
+          },
+          {
+            "name": "dateFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Premier jour enregistré (AAAA-MM-JJ).",
+              "title": "Datefrom"
+            },
+            "description": "Premier jour enregistré (AAAA-MM-JJ)."
+          },
+          {
+            "name": "dateTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dernier jour enregistré, inclus (AAAA-MM-JJ).",
+              "title": "Dateto"
+            },
+            "description": "Dernier jour enregistré, inclus (AAAA-MM-JJ)."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Texte cherché dans l'identifiant, la transcription et la consigne.",
+              "title": "Q"
+            },
+            "description": "Texte cherché dans l'identifiant, la transcription et la consigne."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_DatasetRowOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/exports/dataset.csv": {
       "get": {
         "tags": [
           "Administration : Tableau de bord"
         ],
         "summary": "Export Dataset",
-        "description": "Manifeste CSV du jeu de données (« ; », UTF-8) : une ligne par voix, chemin du fichier et profil du locuteur.\n\nLes voix retirées ne sont jamais exportées. Chaque export est tracé au journal (Avertissement).",
+        "description": "Manifeste CSV du jeu de données (« ; », UTF-8) : une ligne par voix, chemin du fichier et profil du locuteur.\n\nFiltres : langue, statut, jours d'enregistrement et recherche (les mêmes que `GET /admin/dataset`). Les voix retirées\nne sont jamais exportées. Chaque export est tracé au journal (Avertissement).",
         "operationId": "export_dataset_api_v1_admin_exports_dataset_csv_get",
         "security": [
           {
@@ -2127,8 +2548,10 @@
                   "type": "null"
                 }
               ],
+              "description": "Code de la langue (toutes si absent).",
               "title": "Languagecode"
-            }
+            },
+            "description": "Code de la langue (toutes si absent)."
           },
           {
             "name": "status",
@@ -2136,8 +2559,67 @@
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/RecordingStatus",
+              "description": "Statut des voix (valide par défaut).",
               "default": "valide"
-            }
+            },
+            "description": "Statut des voix (valide par défaut)."
+          },
+          {
+            "name": "dateFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Premier jour enregistré (AAAA-MM-JJ).",
+              "title": "Datefrom"
+            },
+            "description": "Premier jour enregistré (AAAA-MM-JJ)."
+          },
+          {
+            "name": "dateTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dernier jour enregistré, inclus (AAAA-MM-JJ).",
+              "title": "Dateto"
+            },
+            "description": "Dernier jour enregistré, inclus (AAAA-MM-JJ)."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Texte cherché dans l'identifiant, la transcription et la consigne.",
+              "title": "Q"
+            },
+            "description": "Texte cherché dans l'identifiant, la transcription et la consigne."
           }
         ],
         "responses": {
@@ -2227,8 +2709,10 @@
                   "type": "null"
                 }
               ],
+              "description": "Code de la langue (toutes si absent).",
               "title": "Languagecode"
-            }
+            },
+            "description": "Code de la langue (toutes si absent)."
           },
           {
             "name": "status",
@@ -2236,8 +2720,67 @@
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/RecordingStatus",
+              "description": "Statut des voix (valide par défaut).",
               "default": "valide"
-            }
+            },
+            "description": "Statut des voix (valide par défaut)."
+          },
+          {
+            "name": "dateFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Premier jour enregistré (AAAA-MM-JJ).",
+              "title": "Datefrom"
+            },
+            "description": "Premier jour enregistré (AAAA-MM-JJ)."
+          },
+          {
+            "name": "dateTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dernier jour enregistré, inclus (AAAA-MM-JJ).",
+              "title": "Dateto"
+            },
+            "description": "Dernier jour enregistré, inclus (AAAA-MM-JJ)."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Texte cherché dans l'identifiant, la transcription et la consigne.",
+              "title": "Q"
+            },
+            "description": "Texte cherché dans l'identifiant, la transcription et la consigne."
           }
         ],
         "responses": {
@@ -5924,7 +6467,7 @@
           "Administration : Comptes"
         ],
         "summary": "Create User",
-        "description": "Crée un compte du back-office.",
+        "description": "Crée un compte du back-office sans mot de passe et envoie à la personne un lien pour le choisir (72 h).",
         "operationId": "create_user_api_v1_admin_users_post",
         "security": [
           {
@@ -5947,7 +6490,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserOut"
+                  "$ref": "#/components/schemas/UserInvitedOut"
                 }
               }
             }
@@ -5994,6 +6537,114 @@
           },
           "403": {
             "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action incompatible avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{user_id}/invitation": {
+      "post": {
+        "tags": [
+          "Administration : Comptes"
+        ],
+        "summary": "Renvoyer l'invitation",
+        "description": "Renvoie l'email d'invitation (nouveau lien, les précédents deviennent invalides).",
+        "operationId": "resend_invitation_api_v1_admin_users__user_id__invitation_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserInvitedOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7411,15 +8062,53 @@
             "type": "boolean",
             "title": "Joinedexistingaccount",
             "description": "Vrai si ce téléphone a rejoint un compte qui existait déjà (ses points s'ajoutent à ceux du compte)."
+          },
+          "profileComplete": {
+            "type": "boolean",
+            "title": "Profilecomplete",
+            "description": "Vrai si le compte a déjà son nom, sa tranche d'âge, son genre et sa région (inutile de les redemander)."
           }
         },
         "type": "object",
         "required": [
           "contributor",
-          "joinedExistingAccount"
+          "joinedExistingAccount",
+          "profileComplete"
         ],
         "title": "ChallengerOut",
         "description": "Résultat de la confirmation : le profil, désormais en mode Challenger."
+      },
+      "ChallengerProfileIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "examples": [
+              "Mariama Diallo"
+            ]
+          },
+          "ageRange": {
+            "$ref": "#/components/schemas/AgeRange"
+          },
+          "gender": {
+            "$ref": "#/components/schemas/Gender"
+          },
+          "region": {
+            "$ref": "#/components/schemas/Region"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "ageRange",
+          "gender",
+          "region"
+        ],
+        "title": "ChallengerProfileIn",
+        "description": "Profil complet d'un compte Challenger : nom, tranche d'âge, genre et région."
       },
       "ChallengerTargetIn": {
         "properties": {
@@ -7616,6 +8305,24 @@
             "$ref": "#/components/schemas/ContributorMode",
             "default": "simple"
           },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Nom donné au compte Challenger, pour saluer la personne."
+          },
+          "profileComplete": {
+            "type": "boolean",
+            "title": "Profilecomplete",
+            "description": "Vrai quand le compte a son nom, sa tranche d'âge, son genre et sa région.",
+            "default": false
+          },
           "phoneMasked": {
             "anyOf": [
               {
@@ -7790,6 +8497,24 @@
           "mode": {
             "$ref": "#/components/schemas/ContributorMode",
             "default": "simple"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Nom donné au compte Challenger, pour saluer la personne."
+          },
+          "profileComplete": {
+            "type": "boolean",
+            "title": "Profilecomplete",
+            "description": "Vrai quand le compte a son nom, sa tranche d'âge, son genre et sa région.",
+            "default": false
           },
           "phoneMasked": {
             "anyOf": [
@@ -8149,6 +8874,225 @@
         "title": "DashboardOut",
         "description": "Vue d'ensemble : volumes et équilibre des voix (âge, genre, région)."
       },
+      "DatasetRowOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "idConsigne": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idconsigne"
+          },
+          "motFr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motfr"
+          },
+          "phraseFr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phrasefr"
+          },
+          "langue": {
+            "type": "string",
+            "title": "Langue"
+          },
+          "fichier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fichier"
+          },
+          "dureeMs": {
+            "type": "integer",
+            "title": "Dureems"
+          },
+          "format": {
+            "type": "string",
+            "title": "Format"
+          },
+          "typeConsigne": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Typeconsigne"
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme"
+          },
+          "texteLangue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Textelangue"
+          },
+          "texteFr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Textefr"
+          },
+          "transcription": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcription"
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "genre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genre"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "variante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variante"
+          },
+          "votesOui": {
+            "type": "integer",
+            "title": "Votesoui"
+          },
+          "votesNon": {
+            "type": "integer",
+            "title": "Votesnon"
+          },
+          "enregistreLe": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Enregistrele"
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          },
+          "audioUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiourl",
+            "description": "Adresse de l'écoute (GET, jeton du back-office requis, droit « Écouter les enregistrements »)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "idConsigne",
+          "motFr",
+          "phraseFr",
+          "langue",
+          "fichier",
+          "dureeMs",
+          "format",
+          "typeConsigne",
+          "theme",
+          "texteLangue",
+          "texteFr",
+          "transcription",
+          "age",
+          "genre",
+          "region",
+          "variante",
+          "votesOui",
+          "votesNon",
+          "enregistreLe",
+          "sha256",
+          "audioUrl"
+        ],
+        "title": "DatasetRowOut",
+        "description": "Une voix du jeu de données : les colonnes du CSV d'export (même ordre) et l'adresse d'écoute."
+      },
       "ErrorDetail": {
         "properties": {
           "code": {
@@ -8306,6 +9250,48 @@
         ],
         "title": "Gender",
         "description": "Genre déclaré (facultatif)."
+      },
+      "InvitationAccept": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Token"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Password"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "token",
+          "password"
+        ],
+        "title": "InvitationAccept",
+        "description": "Choix du mot de passe à partir du lien reçu par email."
+      },
+      "InvitationInfo": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "fullName": {
+            "type": "string",
+            "title": "Fullname"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "fullName"
+        ],
+        "title": "InvitationInfo",
+        "description": "Personne à qui l'invitation est destinée (affichée sur la page de choix du mot de passe)."
       },
       "LanguageAdminOut": {
         "properties": {
@@ -8690,6 +9676,11 @@
             ],
             "title": "Lastloginat"
           },
+          "invitationPending": {
+            "type": "boolean",
+            "title": "Invitationpending",
+            "description": "Vrai tant que la personne n'a pas choisi son mot de passe."
+          },
           "permissions": {
             "items": {
               "type": "string"
@@ -8705,7 +9696,8 @@
           "email",
           "fullName",
           "role",
-          "isActive"
+          "isActive",
+          "invitationPending"
         ],
         "title": "MeOut",
         "description": "Profil de l'utilisateur connecté, avec ses permissions (le frontend masque les menus en fonction)."
@@ -8845,6 +9837,38 @@
           "total"
         ],
         "title": "Page[ContributorAdminOut]"
+      },
+      "Page_DatasetRowOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetRowOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Nombre total d'éléments, toutes pages confondues."
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset",
+            "default": 0
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit",
+            "default": 12
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "Page[DatasetRowOut]"
       },
       "Page_FlaggedRecordingOut_": {
         "properties": {
@@ -11034,11 +12058,6 @@
             "type": "string",
             "maxLength": 60,
             "title": "Role"
-          },
-          "password": {
-            "type": "string",
-            "maxLength": 128,
-            "title": "Password"
           }
         },
         "additionalProperties": false,
@@ -11046,11 +12065,68 @@
         "required": [
           "email",
           "fullName",
-          "role",
-          "password"
+          "role"
         ],
         "title": "UserCreate",
         "description": "Création d'un compte par un super-administrateur."
+      },
+      "UserInvitedOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "fullName": {
+            "type": "string",
+            "title": "Fullname"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "isActive": {
+            "type": "boolean",
+            "title": "Isactive"
+          },
+          "lastLoginAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastloginat"
+          },
+          "invitationPending": {
+            "type": "boolean",
+            "title": "Invitationpending",
+            "description": "Vrai tant que la personne n'a pas choisi son mot de passe."
+          },
+          "invitationEmailSent": {
+            "type": "boolean",
+            "title": "Invitationemailsent",
+            "description": "Faux si l'email n'a pas pu partir : renvoyez l'invitation."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "fullName",
+          "role",
+          "isActive",
+          "invitationPending",
+          "invitationEmailSent"
+        ],
+        "title": "UserInvitedOut",
+        "description": "Compte créé ou réinvité, avec le résultat de l'envoi de l'email d'invitation."
       },
       "UserOut": {
         "properties": {
@@ -11085,6 +12161,11 @@
               }
             ],
             "title": "Lastloginat"
+          },
+          "invitationPending": {
+            "type": "boolean",
+            "title": "Invitationpending",
+            "description": "Vrai tant que la personne n'a pas choisi son mot de passe."
           }
         },
         "type": "object",
@@ -11093,7 +12174,8 @@
           "email",
           "fullName",
           "role",
-          "isActive"
+          "isActive",
+          "invitationPending"
         ],
         "title": "UserOut",
         "description": "Compte du back-office."

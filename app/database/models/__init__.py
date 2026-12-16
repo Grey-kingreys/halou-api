@@ -9,6 +9,7 @@ from app.database.models.collection.reward import Redemption, RewardOffer
 from app.database.models.common.audit_log import AuditLog
 from app.database.models.common.role import Role
 from app.database.models.common.user import User
+from app.database.models.common.user_invitation import UserInvitation
 
 
 __all__ = [
@@ -24,6 +25,7 @@ __all__ = [
     "RewardOffer",
     "Role",
     "User",
+    "UserInvitation",
     "Validation",
     "VerificationCode",
     "VoiceGuide",
