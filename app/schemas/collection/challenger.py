@@ -69,7 +69,9 @@ class PointsOut(ORMModel):
     """Points et série de jours, à annoncer à voix haute."""
 
     confirmed_points: int = Field(description="Points validés d'un Challenger (tous les téléphones de son compte).")
-    pending_points: int = Field(description="Points d'un téléphone sans compte : confirmés dès qu'il passe Challenger.")
+    pending_points: int = Field(
+        description="Points pas encore décidés : voix à valider et avis donnés sur des voix encore en attente. Un téléphone sans compte y ajoute les points déjà gagnés, confirmés dès qu'il passe Challenger."
+    )
     streak_days: int = Field(description="Jours consécutifs avec au moins une contribution (voix envoyée ou avis).")
     streak_bonus_points: int = Field(description="Bonus de la série, à afficher à part : il n'est pas dans le total.")
     contributed_today: bool
@@ -96,5 +98,9 @@ class LeaderboardOut(ORMModel):
     """Classement des comptes Challenger."""
 
     period: str = Field(examples=["week"], description="`week` (depuis lundi 00h) ou `all`.")
-    entries: list[LeaderboardEntryOut] = Field(description="Les 10 premiers, seulement des comptes avec des points.")
-    me: LeaderboardMeOut | None = Field(description="Votre place, ou null si vous n'avez aucun point sur la période.")
+    entries: list[LeaderboardEntryOut] = Field(
+        description="Les 10 premiers (les comptes sans point sont aussi classés, après les autres)."
+    )
+    me: LeaderboardMeOut | None = Field(
+        description="Votre place, toujours donnée (0 point possible) ; null seulement pour compatibilité."
+    )

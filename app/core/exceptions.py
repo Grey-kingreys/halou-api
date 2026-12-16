@@ -111,6 +111,13 @@ class ValidationError(KumakaanError):
     message = "Les données fournies sont invalides."
 
 
+class MissionAlreadyDoneError(ValidationError):
+    """The same person already recorded this prompt (HTTP 422, a permanent refusal: never resend)."""
+
+    code = "mission_deja_faite"
+    message = "Vous avez déjà fait cette mission."
+
+
 class RateLimitError(KumakaanError):
     """Quota de requêtes dépassé (HTTP 429)."""
 

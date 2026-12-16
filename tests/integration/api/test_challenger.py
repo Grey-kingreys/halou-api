@@ -257,7 +257,7 @@ async def test_points_are_credited_only_at_validation_pending_then_confirmed(
     recording_id = await send_voice(client, device)
     assert await points(client, device) == {
         "confirmedPoints": 0,
-        "pendingPoints": 0,
+        "pendingPoints": 10,  # a voice waiting for its decision is 10 points that may come
         "streakDays": 1,
         "streakBonusPoints": 0,
         "contributedToday": True,
@@ -266,8 +266,15 @@ async def test_points_are_credited_only_at_validation_pending_then_confirmed(
     listeners = [await register_challenger(client) for _ in range(3)]
     for listener in listeners[:2]:
         await vote_yes(client, listener, recording_id)
-    assert (await points(client, device))["pendingPoints"] == 0  # 2 avis ne valident pas : rien n'est crédité
-    assert (await points(client, listeners[0]))["pendingPoints"] == 0
+    # 2 avis ne valident pas : rien n'est crédité, les points possibles restent en attente
+    assert (await points(client, device))["pendingPoints"] == 10
+    assert (await points(client, listeners[0])) | {"streakDays": 0} == {
+        "confirmedPoints": 0,
+        "pendingPoints": 2,
+        "streakDays": 0,
+        "streakBonusPoints": 0,
+        "contributedToday": True,
+    }
 
     await vote_yes(client, listeners[2], recording_id)  # 3e avis : la voix est validée
     author = await points(client, device)

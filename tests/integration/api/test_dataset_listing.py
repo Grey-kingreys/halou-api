@@ -13,10 +13,11 @@ from app.database.models.collection.recording import Recording
 from app.database.session import session_scope
 from app.services.collection.dashboard_service import EXPORT_HEADERS
 from tests.conftest import SOUSSOU_PROMPT, make_wav, register_device
-from tests.integration.api.test_dashboard_breakdowns import PROMPT, UNIT_MS
+from tests.integration.api.test_dashboard_breakdowns import PROMPT, UNIT_MS, next_prompt
 
 
-async def send(client: AsyncClient, headers: dict, *, prompt: str = PROMPT) -> str:
+async def send(client: AsyncClient, headers: dict, *, prompt: str | None = None) -> str:
+    prompt = prompt or await next_prompt(client, headers)
     response = await client.post(
         "/api/v1/recordings",
         headers=headers,
@@ -44,10 +45,10 @@ async def build(client: AsyncClient, linguist_headers: dict) -> dict[str, str]:
     pular = await register_device(client, "fuf")
     soussou = await register_device(client, "sus")
     ids = {
-        "old": await send(client, pular),
-        "recent": await send(client, pular),
+        "old": await send(client, pular, prompt=f"{PROMPT[:-1]}0"),
+        "recent": await send(client, pular, prompt=f"{PROMPT[:-1]}1"),
         "sus": await send(client, soussou, prompt=SOUSSOU_PROMPT),
-        "pending": await send(client, pular),
+        "pending": await send(client, pular, prompt=f"{PROMPT[:-1]}2"),
     }
     for key in ("old", "recent", "sus"):
         await validate(client, linguist_headers, ids[key])
@@ -100,7 +101,7 @@ async def test_filters_apply_and_exports_match_the_table(
         "dateFrom=2026-01-10&dateTo=2026-01-10": {ids["old"]},
         "dateTo=2026-01-09": set(),
         "dateFrom=2026-01-11": {ids["recent"], ids["sus"]},
-        "q=Phrase de l'image 0": {ids["old"], ids["recent"]},
+        "q=Phrase de l'image": {ids["old"], ids["recent"]},
         "q=Bonjour": {ids["sus"]},
         "q=introuvable": set(),
         "status=en_attente": {ids["pending"]},

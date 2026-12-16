@@ -112,10 +112,17 @@ class PointsService:
         else:
             ids = [contributor.id]
         total = await self.points.total(ids)
+        pending_voices, pending_votes = await self.points.pending_points_inputs(ids)
+        # Potential points of decisions not taken yet: an author earns when his voice is validated, a listener earns
+        # when the voice he judged is validated and he said yes (his agreement is unknown while the voice is pending).
+        potential = (
+            pending_voices * settings.POINTS_PER_VALIDATED_RECORDING + pending_votes * settings.POINTS_PER_LISTENING
+        )
         streak_days, today = await self._streak(ids)
         return {
             "confirmed_points": total if contributor.account_id else 0,
-            "pending_points": 0 if contributor.account_id else total,
+            # A device without account also keeps the points it already earned here: they are waiting for an account.
+            "pending_points": potential if contributor.account_id else total + potential,
             "streak_days": streak_days,
             "streak_bonus_points": min(
                 max(streak_days - 1, 0) * settings.STREAK_BONUS_PER_DAY, settings.STREAK_BONUS_MAX
@@ -137,7 +144,7 @@ class PointsService:
         return streak, today in days
 
     async def leaderboard(self, contributor: Contributor, period: str) -> dict:
-        """Classement des comptes Challenger par points confirmés (même définition que `summary`) sur la période.
+        """Classement de tous les comptes Challenger (0 point compris) par points gagnés sur la période.
 
         Égalité : même rang (1, 2, 2, 4) ; dans la liste, celui qui a atteint son total le premier passe devant.
         """
@@ -157,7 +164,7 @@ class PointsService:
             )
         mine = await self.points.account_rank(contributor.account_id, since) if contributor.account_id else None
         me = None
-        if mine is not None:
+        if mine is not None:  # always the case for a Challenger: every account with a device is on the board
             account = await repo.get(contributor.account_id)
             me = {"rank": mine[0], "name": public_name(contributor.account_id, account.display_name), "points": mine[1]}
         return {"period": period, "entries": entries, "me": me}

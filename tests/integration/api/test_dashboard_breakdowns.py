@@ -14,6 +14,11 @@ PROMPT = "00000000-0000-4000-8000-000000000000"
 UNIT_MS = 36_000  # 0.01 h
 
 
+async def next_prompt(client: AsyncClient, headers: dict) -> str:
+    """A prompt this person has not recorded yet (a person does each mission once)."""
+    return (await client.get("/api/v1/tasks", headers=headers)).json()[0]["id"]
+
+
 async def send_voice(client: AsyncClient, headers: dict, duration_ms: int) -> str:
     response = await client.post(
         "/api/v1/recordings",
@@ -22,7 +27,7 @@ async def send_voice(client: AsyncClient, headers: dict, duration_ms: int) -> st
             "id": str(uuid.uuid4()),
             "durationMs": str(duration_ms),
             "recordedAt": datetime.now(UTC).isoformat(),
-            "promptId": PROMPT,
+            "promptId": await next_prompt(client, headers),
         },
         files={"file": ("voix.wav", make_wav(), "audio/wav")},
     )

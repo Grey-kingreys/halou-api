@@ -11,6 +11,7 @@ from app.database.models.collection.contributor import Contributor
 from app.database.models.collection.prompt import Prompt
 from app.database.models.collection.recording import Recording, Validation
 from app.database.repositories.base import BaseRepository
+from app.database.repositories.collection.person import same_person
 
 
 class RecordingRepository(BaseRepository[Recording]):
@@ -30,15 +31,29 @@ class RecordingRepository(BaseRepository[Recording]):
         stmt = select(Recording.id).where(Recording.id.in_(ids), Recording.contributor_id == contributor_id)
         return list((await self.session.execute(stmt)).scalars().all())
 
-    async def validation_tasks(self, *, language_code: str, contributor_id: str, limit: int) -> Sequence[Recording]:
-        """Enregistrements d'autres personnes à écouter, les moins écoutés d'abord."""
-        voted = select(Validation.recording_id).where(Validation.contributor_id == contributor_id)
+    async def prompt_done_by_person(self, contributor: Contributor, prompt_id: str) -> bool:
+        """Vrai si cette personne (son compte et tous ses téléphones, ou son téléphone) a déjà enregistré cette consigne."""
+        stmt = (
+            select(Recording.id)
+            .where(Recording.prompt_id == prompt_id, same_person(Recording.contributor_id, contributor))
+            .limit(1)
+        )
+        return (await self.session.execute(stmt)).first() is not None
+
+    async def validation_tasks(
+        self, *, language_code: str, contributor: Contributor, limit: int
+    ) -> Sequence[Recording]:
+        """Voix d'autres personnes à écouter, les moins écoutées d'abord.
+
+        Jamais une voix déjà jugée par cette personne ni une voix qu'elle a enregistrée, quel que soit son téléphone.
+        """
+        voted = select(Validation.recording_id).where(same_person(Validation.contributor_id, contributor))
         stmt = (
             select(Recording)
             .where(
                 Recording.language_code == language_code,
                 Recording.status == RecordingStatus.PENDING,
-                Recording.contributor_id != contributor_id,
+                ~same_person(Recording.contributor_id, contributor),
                 Recording.id.not_in(voted),
             )
             .order_by(Recording.votes_yes + Recording.votes_no, Recording.received_at)
@@ -160,6 +175,15 @@ class ValidationRepository(BaseRepository[Validation]):
             Validation.recording_id == recording_id, Validation.contributor_id == contributor_id
         )
         return (await self.session.execute(stmt)).scalar_one_or_none()
+
+    async def judged_by_person(self, contributor: Contributor, recording_id: str) -> bool:
+        """Vrai si cette personne (compte ou téléphone) a déjà jugé cette voix, sur n'importe quel téléphone."""
+        stmt = (
+            select(Validation.id)
+            .where(Validation.recording_id == recording_id, same_person(Validation.contributor_id, contributor))
+            .limit(1)
+        )
+        return (await self.session.execute(stmt)).first() is not None
 
     async def existing_ids(self, ids: list[str], contributor_id: str) -> list[str]:
         """Parmi ces identifiants, ceux que ce contributeur a déjà envoyés."""
