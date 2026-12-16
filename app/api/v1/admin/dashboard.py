@@ -3,7 +3,8 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
+from starlette.background import BackgroundTask
 
 from app.api.dependencies import DbSession, require
 from app.core.authentication import AuthenticatedUser
@@ -46,4 +47,26 @@ async def export_dataset(
         content,
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/exports/dataset.zip", response_class=FileResponse, responses={200: {"content": {"application/zip": {}}}})
+async def export_dataset_archive(
+    user: Annotated[AuthenticatedUser, Depends(require(Permission.DATASET_EXPORT))],
+    session: DbSession,
+    language_code: str | None = Query(None, alias="languageCode"),
+    status: RecordingStatus = Query(RecordingStatus.VALIDATED),
+) -> FileResponse:
+    """Jeu de données en ZIP : `audio/` (fichiers des voix), `metadata.csv` et `README.md`.
+
+    `metadata.csv` est un CSV standard (« , », UTF-8) : le manifeste du CSV précédé de la colonne `file_name`
+    (chemin du fichier dans l'archive, format « audiofolder » de Hugging Face). Un fichier audio absent du disque est
+    ignoré et compté dans `README.md`. Les voix retirées ne sont jamais exportées. Chaque export est tracé au journal.
+    """
+    path = await DashboardService(session).export_archive(language_code, status, user)
+    return FileResponse(
+        path,
+        media_type="application/zip",
+        filename=f"kumakaan-{language_code or 'toutes'}-{status}.zip",
+        background=BackgroundTask(path.unlink, missing_ok=True),
     )
