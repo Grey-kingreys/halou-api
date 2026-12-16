@@ -1549,7 +1549,7 @@
           "Application : Collecte"
         ],
         "summary": "List Validation Tasks",
-        "description": "Voix d'autres personnes à écouter puis juger d'un geste (oui / non).",
+        "description": "Voix d'autres personnes à écouter puis juger d'un geste (oui / non). Réservé aux comptes Challenger.",
         "operationId": "list_validation_tasks_api_v1_validation_tasks_get",
         "security": [
           {
@@ -1640,6 +1640,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1650,7 +1660,7 @@
           "Application : Collecte"
         ],
         "summary": "Get Recording Audio",
-        "description": "Audio d'une voix : pour son auteur, ou pour une écoute de validation dans la même langue.",
+        "description": "Audio d'une voix : pour son auteur, ou pour un compte Challenger qui l'écoute dans la même langue.",
         "operationId": "get_recording_audio_api_v1_recordings__recording_id__audio_get",
         "security": [
           {
@@ -1806,6 +1816,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1892,13 +1912,202 @@
         ]
       }
     },
+    "/api/v1/admin/dataset": {
+      "get": {
+        "tags": [
+          "Administration : Tableau de bord"
+        ],
+        "summary": "List Dataset",
+        "description": "Voix du jeu de données, les plus récentes d'abord : les colonnes du CSV d'export, en JSON.\n\nMêmes filtres et même droit que les exports CSV et ZIP, qui contiennent exactement ces lignes. Les voix retirées\nn'apparaissent jamais. `audioUrl` est l'adresse d'écoute (avec le jeton du back-office).",
+        "operationId": "list_dataset_api_v1_admin_dataset_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 12,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "languageCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Code de la langue (toutes si absent).",
+              "title": "Languagecode"
+            },
+            "description": "Code de la langue (toutes si absent)."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RecordingStatus",
+              "description": "Statut des voix (valide par défaut).",
+              "default": "valide"
+            },
+            "description": "Statut des voix (valide par défaut)."
+          },
+          {
+            "name": "dateFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Premier jour enregistré (AAAA-MM-JJ).",
+              "title": "Datefrom"
+            },
+            "description": "Premier jour enregistré (AAAA-MM-JJ)."
+          },
+          {
+            "name": "dateTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dernier jour enregistré, inclus (AAAA-MM-JJ).",
+              "title": "Dateto"
+            },
+            "description": "Dernier jour enregistré, inclus (AAAA-MM-JJ)."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Texte cherché dans l'identifiant, la transcription et la consigne.",
+              "title": "Q"
+            },
+            "description": "Texte cherché dans l'identifiant, la transcription et la consigne."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_DatasetRowOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/exports/dataset.csv": {
       "get": {
         "tags": [
           "Administration : Tableau de bord"
         ],
         "summary": "Export Dataset",
-        "description": "Manifeste CSV du jeu de données (« ; », UTF-8) : une ligne par voix, chemin du fichier et profil du locuteur.\n\nLes voix retirées ne sont jamais exportées. Chaque export est tracé au journal (Avertissement).",
+        "description": "Manifeste CSV du jeu de données (« ; », UTF-8) : une ligne par voix, chemin du fichier et profil du locuteur.\n\nFiltres : langue, statut, jours d'enregistrement et recherche (les mêmes que `GET /admin/dataset`). Les voix retirées\nne sont jamais exportées. Chaque export est tracé au journal (Avertissement).",
         "operationId": "export_dataset_api_v1_admin_exports_dataset_csv_get",
         "security": [
           {
@@ -1919,8 +2128,10 @@
                   "type": "null"
                 }
               ],
+              "description": "Code de la langue (toutes si absent).",
               "title": "Languagecode"
-            }
+            },
+            "description": "Code de la langue (toutes si absent)."
           },
           {
             "name": "status",
@@ -1928,8 +2139,67 @@
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/RecordingStatus",
+              "description": "Statut des voix (valide par défaut).",
               "default": "valide"
-            }
+            },
+            "description": "Statut des voix (valide par défaut)."
+          },
+          {
+            "name": "dateFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Premier jour enregistré (AAAA-MM-JJ).",
+              "title": "Datefrom"
+            },
+            "description": "Premier jour enregistré (AAAA-MM-JJ)."
+          },
+          {
+            "name": "dateTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dernier jour enregistré, inclus (AAAA-MM-JJ).",
+              "title": "Dateto"
+            },
+            "description": "Dernier jour enregistré, inclus (AAAA-MM-JJ)."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Texte cherché dans l'identifiant, la transcription et la consigne.",
+              "title": "Q"
+            },
+            "description": "Texte cherché dans l'identifiant, la transcription et la consigne."
           }
         ],
         "responses": {
@@ -2019,8 +2289,10 @@
                   "type": "null"
                 }
               ],
+              "description": "Code de la langue (toutes si absent).",
               "title": "Languagecode"
-            }
+            },
+            "description": "Code de la langue (toutes si absent)."
           },
           {
             "name": "status",
@@ -2028,8 +2300,67 @@
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/RecordingStatus",
+              "description": "Statut des voix (valide par défaut).",
               "default": "valide"
-            }
+            },
+            "description": "Statut des voix (valide par défaut)."
+          },
+          {
+            "name": "dateFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Premier jour enregistré (AAAA-MM-JJ).",
+              "title": "Datefrom"
+            },
+            "description": "Premier jour enregistré (AAAA-MM-JJ)."
+          },
+          {
+            "name": "dateTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dernier jour enregistré, inclus (AAAA-MM-JJ).",
+              "title": "Dateto"
+            },
+            "description": "Dernier jour enregistré, inclus (AAAA-MM-JJ)."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Texte cherché dans l'identifiant, la transcription et la consigne.",
+              "title": "Q"
+            },
+            "description": "Texte cherché dans l'identifiant, la transcription et la consigne."
           }
         ],
         "responses": {
@@ -6789,6 +7120,225 @@
         "title": "DashboardOut",
         "description": "Vue d'ensemble : volumes et équilibre des voix (âge, genre, région)."
       },
+      "DatasetRowOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "idConsigne": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idconsigne"
+          },
+          "motFr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motfr"
+          },
+          "phraseFr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phrasefr"
+          },
+          "langue": {
+            "type": "string",
+            "title": "Langue"
+          },
+          "fichier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fichier"
+          },
+          "dureeMs": {
+            "type": "integer",
+            "title": "Dureems"
+          },
+          "format": {
+            "type": "string",
+            "title": "Format"
+          },
+          "typeConsigne": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Typeconsigne"
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme"
+          },
+          "texteLangue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Textelangue"
+          },
+          "texteFr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Textefr"
+          },
+          "transcription": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcription"
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "genre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genre"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "variante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variante"
+          },
+          "votesOui": {
+            "type": "integer",
+            "title": "Votesoui"
+          },
+          "votesNon": {
+            "type": "integer",
+            "title": "Votesnon"
+          },
+          "enregistreLe": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Enregistrele"
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          },
+          "audioUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiourl",
+            "description": "Adresse de l'écoute (GET, jeton du back-office requis, droit « Écouter les enregistrements »)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "idConsigne",
+          "motFr",
+          "phraseFr",
+          "langue",
+          "fichier",
+          "dureeMs",
+          "format",
+          "typeConsigne",
+          "theme",
+          "texteLangue",
+          "texteFr",
+          "transcription",
+          "age",
+          "genre",
+          "region",
+          "variante",
+          "votesOui",
+          "votesNon",
+          "enregistreLe",
+          "sha256",
+          "audioUrl"
+        ],
+        "title": "DatasetRowOut",
+        "description": "Une voix du jeu de données : les colonnes du CSV d'export (même ordre) et l'adresse d'écoute."
+      },
       "ErrorDetail": {
         "properties": {
           "code": {
@@ -7388,6 +7938,38 @@
           "total"
         ],
         "title": "Page[ContributorAdminOut]"
+      },
+      "Page_DatasetRowOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetRowOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Nombre total d'éléments, toutes pages confondues."
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset",
+            "default": 0
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit",
+            "default": 12
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "Page[DatasetRowOut]"
       },
       "Page_PromptOut_": {
         "properties": {

@@ -3,7 +3,7 @@
 Usage : `uv run python scripts/init_db.py` (idempotent : peut être relancé sans risque).
 Lancé automatiquement à chaque démarrage du conteneur (docker/Dockerfile.api), avant le serveur.
 Variables : ADMIN_EMAIL, ADMIN_PASSWORD (obligatoire hors développement tant qu'aucun super-administrateur n'existe),
-ADMIN_NAME. Dès qu'un super-administrateur existe, aucun compte n'est créé ni modifié.
+ADMIN_NAME. Si DEMO_MISSIONS=true, crée aussi les missions de démonstration (scripts/seed_missions.py). Dès qu'un super-administrateur existe, aucun compte n'est créé ni modifié.
 """
 
 import asyncio
@@ -26,6 +26,7 @@ from app.database.models.common.user import User
 from app.database.repositories.collection.language_repository import LanguageRepository
 from app.database.repositories.common.user_repository import RoleRepository, UserRepository
 from app.database.session import dispose_engine, session_scope
+from scripts.seed_missions import ensure_demo_missions
 
 
 ROLE_DESCRIPTIONS = {
@@ -114,6 +115,10 @@ async def ensure_roles_and_admin() -> None:
                 role_id=admin_role.id,
             )
             print(f"Compte super-administrateur créé : {email}")
+    if settings.DEMO_MISSIONS:
+        # Only missions: never demo contributors, voices, votes or back-office account (those stay in seed_demo.py)
+        created = await ensure_demo_missions()
+        print(f"Missions de démonstration : {created} créée(s).")
     await dispose_engine()
 
 
