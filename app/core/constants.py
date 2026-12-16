@@ -227,6 +227,35 @@ class PointKind(StrEnum):
 
     RECORDING = "enregistrement"  # voix validée, créditée à son auteur
     LISTENING = "ecoute"  # avis donné sur une voix qui a ensuite été validée, crédité à l'auditeur
+    REDEMPTION = "echange"  # points spent on a reward (negative line)
+    REFUND = "remboursement"  # points given back when an administrator refuses the exchange
+
+
+# ---------------------------------------------------------------------------
+# Rewards: offers and point exchanges
+# ---------------------------------------------------------------------------
+class RewardKind(StrEnum):
+    """What a reward offer gives."""
+
+    AIRTIME = "credit"  # phone credit
+    DATA = "data"  # mobile data bundle
+    OTHER = "autre"
+
+
+class MobileOperator(StrEnum):
+    """Mobile operators of Guinea that can serve a reward."""
+
+    ORANGE = "orange"
+    MTN = "mtn"
+    CELLCOM = "cellcom"
+
+
+class RedemptionStatus(StrEnum):
+    """State of a point exchange request."""
+
+    PENDING = "en_attente"
+    SERVED = "servie"  # in the demo nothing is actually sent
+    REFUSED = "refusee"  # the points are given back
 
 
 class SyncResult(StrEnum):

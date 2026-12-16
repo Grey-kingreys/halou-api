@@ -7,7 +7,7 @@ et une consigne texte d'appoint. Crée aussi un compte back-office de démo si D
 DEMO_ADMIN_PASSWORD sont renseignés dans .env (identifiants factices, jamais en dur).
 L'audio des consignes est un simple bip : à remplacer par de vraies voix enregistrées par des locuteurs natifs.
 Finally adds cases the Moderation page must spot: a suspicious account, a pair of cross validators and two
-flagged voices.
+flagged voices; then reward offers and a few point exchange requests in each status.
 """
 
 import asyncio
@@ -37,10 +37,13 @@ from app.core.constants import (
     FlagReason,
     FlagStatus,
     Gender,
+    MobileOperator,
     PromptKind,
     RecordingStatus,
+    RedemptionStatus,
     Region,
     RejectionReason,
+    RewardKind,
     RoleName,
     Vote,
 )
@@ -51,6 +54,7 @@ from app.database.models.collection.account import Account
 from app.database.models.collection.contributor import Contributor
 from app.database.models.collection.prompt import Prompt
 from app.database.models.collection.recording import Recording, RecordingFlag, Validation
+from app.database.models.collection.reward import Redemption, RewardOffer
 from app.database.models.common.user import User
 from app.database.repositories.collection.language_repository import LanguageRepository
 from app.database.repositories.common.user_repository import RoleRepository, UserRepository
@@ -404,6 +408,100 @@ async def seed_moderation_cases() -> None:
     print(f"Cas de modération de démonstration : {created} élément(s) créé(s)")
 
 
+# (title, kind, operator, cost in points, displayed value, stock or None for unlimited, active)
+REWARD_OFFERS = (
+    ("Crédit Cellcom 2 000 GNF", RewardKind.AIRTIME, MobileOperator.CELLCOM, 30, "2 000 GNF", None, True),
+    ("Data Orange 500 Mo", RewardKind.DATA, MobileOperator.ORANGE, 50, "500 Mo pendant 3 jours", 40, True),
+    ("Crédit Orange 5 000 GNF", RewardKind.AIRTIME, MobileOperator.ORANGE, 80, "5 000 GNF", None, True),
+    ("Data MTN 1 Go", RewardKind.DATA, MobileOperator.MTN, 120, "1 Go pendant 7 jours", 25, True),
+    ("Crédit MTN 10 000 GNF", RewardKind.AIRTIME, MobileOperator.MTN, 200, "10 000 GNF", 10, False),
+)
+# Status of the demo exchange requests, made by the Challenger accounts 1 to 6 (account 0 is left untouched)
+REDEMPTION_STATUSES = (
+    RedemptionStatus.SERVED,
+    RedemptionStatus.SERVED,
+    RedemptionStatus.PENDING,
+    RedemptionStatus.PENDING,
+    RedemptionStatus.REFUSED,
+    RedemptionStatus.REFUSED,
+)
+REFUSAL_NOTE = "Numéro injoignable, demande annulée."
+
+
+async def seed_rewards() -> None:
+    """Add reward offers and a few exchange requests in each status (idempotent).
+
+    Each request debits points like a real one (the cheapest offers that the account can afford); a refused one has
+    its points given back.
+    """
+    now = utcnow()
+    created = 0
+    async with session_scope() as session:
+        offers = []
+        for index, (title, kind, operator, cost, value, stock, active) in enumerate(REWARD_OFFERS):
+            offer = await session.get(RewardOffer, _demo_id("reward-offer", index))
+            if offer is None:
+                offer = RewardOffer(
+                    id=_demo_id("reward-offer", index),
+                    title=title,
+                    kind=kind,
+                    operator=operator,
+                    cost_points=cost,
+                    display_value=value,
+                    stock=stock,
+                    is_active=active,
+                    sort_order=index + 1,
+                )
+                session.add(offer)
+                await session.flush()
+                created += 1
+            offers.append(offer)
+
+        admin = (await session.execute(select(User).order_by(User.created_at).limit(1))).scalar()
+        points = PointsService(session)
+        affordable = sorted((o for o in offers if o.is_active), key=lambda o: o.cost_points)[:2]
+        for index, status in enumerate(REDEMPTION_STATUSES):
+            redemption_id = _demo_id("redemption", index)
+            if await session.get(Redemption, redemption_id) is not None:
+                continue
+            person = await session.get(Contributor, _demo_id("contributor", (index + 1) * 4))
+            if person is None or person.account_id is None:
+                continue
+            balance = await points.account_total(person.account_id)
+            fitting = [o for o in reversed(affordable) if o.cost_points <= balance]
+            if not fitting:
+                continue
+            offer = fitting[0]
+            at = now - timedelta(days=len(REDEMPTION_STATUSES) - index, hours=3)
+            redemption = Redemption(
+                id=redemption_id,
+                contributor_id=person.id,
+                account_id=person.account_id,
+                offer_id=offer.id,
+                offer_title=offer.title,
+                display_value=offer.display_value,
+                points=offer.cost_points,
+                status=status,
+                created_at=at,
+                updated_at=at,
+            )
+            if status != RedemptionStatus.PENDING:
+                redemption.decided_at = at + timedelta(hours=5)
+                redemption.decided_by_id = admin.id if admin else None
+                redemption.decided_by_name = admin.full_name if admin else None
+                redemption.decision_note = REFUSAL_NOTE if status == RedemptionStatus.REFUSED else None
+            session.add(redemption)
+            await session.flush()
+            await points.debit_for(redemption)
+            if status == RedemptionStatus.REFUSED:
+                await points.refund_for(redemption)
+            elif offer.stock is not None:
+                offer.stock -= 1
+            created += 1
+        await session.flush()
+    print(f"Récompenses de démonstration : {created} élément(s) créé(s)")
+
+
 def _demo_id(kind: str, index: int) -> str:
     """Deterministic identifier of a demo row, so a rerun finds what it already created."""
     return str(uuid.uuid5(DEMO_NAMESPACE, f"{kind}-{index}"))
@@ -474,6 +572,7 @@ async def main() -> None:
             print(f"{language.name} : {created} consigne(s) de démonstration créée(s), {updated} mise(s) à jour")
     await seed_demo_voices()
     await seed_moderation_cases()
+    await seed_rewards()
     await dispose_engine()
 
 

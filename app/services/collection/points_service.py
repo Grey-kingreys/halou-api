@@ -6,6 +6,7 @@ Règles :
 - Une ligne de points est unique par voix, personne et origine : valider deux fois ne crédite pas deux fois.
 - Les points d'un téléphone sans compte sont « en attente » ; ils deviennent « confirmés » dès que le téléphone
   est rattaché à un compte Challenger. Pour un compte, le total réunit tous ses téléphones.
+- Exchanging points for a reward debits them at once (negative line); a refused exchange gives them back.
 - Série de jours : jours consécutifs (à l'heure de Conakry) avec au moins une voix envoyée ou un avis donné. Elle
   reste en vie jusqu'à la fin du lendemain du dernier jour de contribution. Bonus : 1 point par jour à partir du
   deuxième, plafonné à 7. Il est calculé à la demande, affiché à part et jamais ajouté au total confirmé.
@@ -21,6 +22,7 @@ from app.core.constants import PointKind
 from app.database.base import as_utc, utcnow
 from app.database.models.collection.contributor import Contributor
 from app.database.models.collection.recording import Recording
+from app.database.models.collection.reward import Redemption
 from app.database.repositories.collection.account_repository import AccountRepository, PointRepository
 from app.database.repositories.collection.recording_repository import ValidationRepository
 
@@ -58,6 +60,28 @@ class PointsService:
                     kind=PointKind.LISTENING,
                     points=settings.POINTS_PER_LISTENING,
                 )
+
+    async def account_total(self, account_id: str) -> int:
+        """Confirmed points of a Challenger account (all its phones), exchanges already deducted."""
+        return await self.points.total(await AccountRepository(self.session).contributor_ids(account_id))
+
+    async def debit_for(self, redemption: Redemption) -> None:
+        """Debit the points of an exchange request (negative line)."""
+        await self.points.create(
+            contributor_id=redemption.contributor_id,
+            redemption_id=redemption.id,
+            kind=PointKind.REDEMPTION,
+            points=-redemption.points,
+        )
+
+    async def refund_for(self, redemption: Redemption) -> None:
+        """Give back the points of a refused exchange request."""
+        await self.points.create(
+            contributor_id=redemption.contributor_id,
+            redemption_id=redemption.id,
+            kind=PointKind.REFUND,
+            points=redemption.points,
+        )
 
     async def summary(self, contributor: Contributor) -> dict:
         """Points et série du téléphone (ou de son compte, s'il est Challenger).
