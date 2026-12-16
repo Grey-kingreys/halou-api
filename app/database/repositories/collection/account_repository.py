@@ -89,3 +89,40 @@ class PointRepository(BaseRepository[PointEntry]):
         )
         rows = await self.session.execute(recorded.union_all(voted))
         return [row[0] for row in rows.all()]
+
+    def _points_by_account(self, since: datetime | None):
+        """Sous-requête : points gagnés par compte (tous ses téléphones), depuis `since` si donné."""
+        stmt = (
+            select(
+                Contributor.account_id.label("account_id"),
+                func.sum(PointEntry.points).label("points"),
+                func.max(PointEntry.created_at).label("last_at"),
+            )
+            .join(Contributor, Contributor.id == PointEntry.contributor_id)
+            .where(Contributor.account_id.is_not(None))
+            .group_by(Contributor.account_id)
+            .having(func.sum(PointEntry.points) > 0)
+        )
+        if since is not None:
+            stmt = stmt.where(PointEntry.created_at >= since)
+        return stmt.subquery()
+
+    async def top_accounts(self, since: datetime | None, limit: int) -> list[tuple[str, str | None, int]]:
+        """Meilleurs comptes (id, nom affiché, points) : plus de points d'abord, puis celui qui y est arrivé le premier."""
+        board = self._points_by_account(since)
+        stmt = (
+            select(board.c.account_id, Account.display_name, board.c.points)
+            .join(Account, Account.id == board.c.account_id)
+            .order_by(board.c.points.desc(), board.c.last_at.asc(), board.c.account_id.asc())
+            .limit(limit)
+        )
+        return [(a, n, int(p)) for a, n, p in (await self.session.execute(stmt)).all()]
+
+    async def account_rank(self, account_id: str, since: datetime | None) -> tuple[int, int] | None:
+        """(rang, points) d'un compte sur la période, ou None s'il n'a aucun point. Les égalités partagent le rang."""
+        board = self._points_by_account(since)
+        mine = (await self.session.execute(select(board.c.points).where(board.c.account_id == account_id))).scalar()
+        if mine is None:
+            return None
+        ahead = (await self.session.execute(select(func.count()).where(board.c.points > mine))).scalar_one()
+        return int(ahead) + 1, int(mine)

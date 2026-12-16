@@ -4,6 +4,7 @@ from collections.abc import Sequence
 
 from sqlalchemy import select
 
+from app.core.constants import VOICE_GUIDE_KEYS
 from app.database.models.collection.language import Language, VoiceGuide
 from app.database.repositories.base import BaseRepository
 
@@ -29,8 +30,12 @@ class VoiceGuideRepository(BaseRepository[VoiceGuide]):
     label = "Guide vocal"
 
     async def for_language(self, language_code: str) -> Sequence[VoiceGuide]:
-        """Guides vocaux d'une langue, triés par clé."""
-        stmt = select(VoiceGuide).where(VoiceGuide.language_code == language_code).order_by(VoiceGuide.key)
+        """Guides vocaux actuels d'une langue, triés par clé (les anciennes clés restent en base mais sont ignorées)."""
+        stmt = (
+            select(VoiceGuide)
+            .where(VoiceGuide.language_code == language_code, VoiceGuide.key.in_(VOICE_GUIDE_KEYS))
+            .order_by(VoiceGuide.key)
+        )
         return (await self.session.execute(stmt)).scalars().all()
 
     async def get_by_key(self, language_code: str, key: str) -> VoiceGuide | None:

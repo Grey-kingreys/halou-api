@@ -1488,6 +1488,101 @@
         ]
       }
     },
+    "/api/v1/me/leaderboard": {
+      "get": {
+        "tags": [
+          "Application : Challenger"
+        ],
+        "summary": "Get Leaderboard",
+        "description": "Classement des Challengers par points confirmés : les 10 premiers et votre place.\n\nSeuls les comptes avec des points sur la période apparaissent. Les noms sont raccourcis (« Mariama D. »).\nUn téléphone sans compte reçoit `compte_requis` (403).",
+        "operationId": "get_leaderboard_api_v1_me_leaderboard_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "week",
+                "all"
+              ],
+              "type": "string",
+              "description": "`week` : depuis lundi 00h ; `all` : depuis toujours.",
+              "default": "week",
+              "title": "Period"
+            },
+            "description": "`week` : depuis lundi 00h ; `all` : depuis toujours."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaderboardOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tasks": {
       "get": {
         "tags": [
@@ -8820,6 +8915,105 @@
         "type": "object",
         "title": "LanguageUpdate",
         "description": "Modification partielle d'une langue."
+      },
+      "LeaderboardEntryOut": {
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "title": "Rank",
+            "description": "Rang (1 = en tête). Deux personnes à égalité de points partagent le même rang."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Prénom et initiale du dernier mot du nom, jamais plus.",
+            "examples": [
+              "Mariama D."
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points",
+            "description": "Points confirmés gagnés sur la période."
+          },
+          "isMe": {
+            "type": "boolean",
+            "title": "Isme",
+            "description": "Vrai pour la ligne de la personne qui regarde."
+          }
+        },
+        "type": "object",
+        "required": [
+          "rank",
+          "name",
+          "points",
+          "isMe"
+        ],
+        "title": "LeaderboardEntryOut",
+        "description": "Une ligne du classement."
+      },
+      "LeaderboardMeOut": {
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "title": "Rank"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rank",
+          "name",
+          "points"
+        ],
+        "title": "LeaderboardMeOut",
+        "description": "Place de la personne qui regarde, même hors du top 10."
+      },
+      "LeaderboardOut": {
+        "properties": {
+          "period": {
+            "type": "string",
+            "title": "Period",
+            "description": "`week` (depuis lundi 00h) ou `all`.",
+            "examples": [
+              "week"
+            ]
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/LeaderboardEntryOut"
+            },
+            "type": "array",
+            "title": "Entries",
+            "description": "Les 10 premiers, seulement des comptes avec des points."
+          },
+          "me": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeaderboardMeOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Votre place, ou null si vous n'avez aucun point sur la période."
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "entries",
+          "me"
+        ],
+        "title": "LeaderboardOut",
+        "description": "Classement des comptes Challenger."
       },
       "LoginRequest": {
         "properties": {

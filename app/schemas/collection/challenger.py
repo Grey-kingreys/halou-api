@@ -73,3 +73,28 @@ class PointsOut(ORMModel):
     streak_days: int = Field(description="Jours consécutifs avec au moins une contribution (voix envoyée ou avis).")
     streak_bonus_points: int = Field(description="Bonus de la série, à afficher à part : il n'est pas dans le total.")
     contributed_today: bool
+
+
+class LeaderboardEntryOut(ORMModel):
+    """Une ligne du classement."""
+
+    rank: int = Field(description="Rang (1 = en tête). Deux personnes à égalité de points partagent le même rang.")
+    name: str = Field(examples=["Mariama D."], description="Prénom et initiale du dernier mot du nom, jamais plus.")
+    points: int = Field(description="Points confirmés gagnés sur la période.")
+    is_me: bool = Field(description="Vrai pour la ligne de la personne qui regarde.")
+
+
+class LeaderboardMeOut(ORMModel):
+    """Place de la personne qui regarde, même hors du top 10."""
+
+    rank: int
+    name: str
+    points: int
+
+
+class LeaderboardOut(ORMModel):
+    """Classement des comptes Challenger."""
+
+    period: str = Field(examples=["week"], description="`week` (depuis lundi 00h) ou `all`.")
+    entries: list[LeaderboardEntryOut] = Field(description="Les 10 premiers, seulement des comptes avec des points.")
+    me: LeaderboardMeOut | None = Field(description="Votre place, ou null si vous n'avez aucun point sur la période.")

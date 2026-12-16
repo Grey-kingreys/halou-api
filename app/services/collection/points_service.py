@@ -11,7 +11,8 @@ Règles :
   deuxième, plafonné à 7. Il est calculé à la demande, affiché à part et jamais ajouté au total confirmé.
 """
 
-from datetime import timedelta
+import hashlib
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,6 +27,23 @@ from app.database.repositories.collection.recording_repository import Validation
 
 
 STREAK_LOOKBACK_DAYS = 400
+LEADERBOARD_SIZE = 10
+
+
+def public_name(account_id: str, display_name: str | None) -> str:
+    """Nom montrable aux autres : prénom + initiale du dernier mot (« Mariama D. »), sinon « Contributeur 4F2A »."""
+    words = (display_name or "").split()
+    if not words:
+        return f"Contributeur {hashlib.sha256(account_id.encode()).hexdigest()[:4].upper()}"
+    if len(words) == 1:
+        return words[0]
+    return f"{words[0]} {words[-1][0].upper()}."
+
+
+def week_start(now: datetime) -> datetime:
+    """Lundi 00h00 de la semaine en cours, à l'heure de Conakry."""
+    local = now.astimezone(ZoneInfo(settings.TIMEZONE))
+    return (local - timedelta(days=local.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
 
 
 class PointsService:
@@ -93,3 +111,29 @@ class PointsService:
             streak += 1
             day -= timedelta(days=1)
         return streak, today in days
+
+    async def leaderboard(self, contributor: Contributor, period: str) -> dict:
+        """Classement des comptes Challenger par points confirmés (même définition que `summary`) sur la période.
+
+        Égalité : même rang (1, 2, 2, 4) ; dans la liste, celui qui a atteint son total le premier passe devant.
+        """
+        since = week_start(utcnow()) if period == "week" else None
+        repo = AccountRepository(self.session)
+        top = await self.points.top_accounts(since, LEADERBOARD_SIZE)
+        entries: list[dict] = []
+        for index, (account_id, display_name, points) in enumerate(top):
+            rank = entries[-1]["rank"] if entries and entries[-1]["points"] == points else index + 1
+            entries.append(
+                {
+                    "rank": rank,
+                    "name": public_name(account_id, display_name),
+                    "points": points,
+                    "is_me": account_id == contributor.account_id,
+                }
+            )
+        mine = await self.points.account_rank(contributor.account_id, since) if contributor.account_id else None
+        me = None
+        if mine is not None:
+            account = await repo.get(contributor.account_id)
+            me = {"rank": mine[0], "name": public_name(contributor.account_id, account.display_name), "points": mine[1]}
+        return {"period": period, "entries": entries, "me": me}

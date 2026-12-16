@@ -238,24 +238,13 @@ class SyncResult(StrEnum):
 
 
 # ---------------------------------------------------------------------------
-# Guides vocaux : tout ce que l'application dit à voix haute
+# Guides vocaux : les 4 phrases dites aux personnes sans compte, enregistrées par langue
 # ---------------------------------------------------------------------------
 VOICE_GUIDE_KEYS: dict[str, str] = {
-    "bienvenue": "Bienvenue, votre voix est précieuse",
-    "choisir_langue": "Choisissez votre langue",
-    "explication_consentement": "Ce que nous faisons de votre voix, et votre droit de retrait",
-    "demande_consentement": "Acceptez-vous ? Dites oui ou appuyez sur le bouton vert",
-    "choisir_age": "Quel âge avez-vous ?",
-    "choisir_genre": "Êtes-vous une femme ou un homme ?",
-    "choisir_region": "Où avez-vous grandi ?",
-    "appuyer_pour_parler": "Appuyez sur le micro et parlez",
-    "reecouter": "Écoutez votre enregistrement",
-    "valider_ou_recommencer": "C'est bien ? Envoyez ou recommencez",
-    "envoye": "Merci, c'est envoyé",
-    "garde_hors_connexion": "Pas de réseau : c'est gardé, on l'enverra plus tard",
-    "ecouter_et_juger": "Écoutez : est-ce bien dit ?",
-    "merci": "Merci pour votre aide",
-    "retrait_confirme": "Vos enregistrements ont été supprimés",
+    "choisir_langue": "Choix de la langue : invitation à choisir cette langue",
+    "consentement": "Consentement : explication et question",
+    "aucune_mission": "Aucune mission pour le moment",
+    "consigne_mission": "Consigne pour faire une mission",
 }
 
 
