@@ -34,19 +34,23 @@ def _cell(value: Any) -> str:
     return text
 
 
-def build_csv(headers: Sequence[str], rows: Iterable[Sequence[Any]]) -> bytes:
+def build_csv(
+    headers: Sequence[str], rows: Iterable[Sequence[Any]], *, delimiter: str = ";", encoding: str = "utf-8-sig"
+) -> bytes:
     """Construit un fichier CSV prêt à télécharger.
 
     Args:
         headers: titres des colonnes.
         rows: lignes, dans l'ordre des colonnes.
+        delimiter: séparateur (« ; » pour Excel ; « , » pour un CSV standard, comme metadata.csv).
+        encoding: « utf-8-sig » (avec BOM, pour Excel) ou « utf-8 ».
 
     Returns:
-        Le contenu du fichier (UTF-8 avec BOM, « ; »).
+        Le contenu du fichier (par défaut UTF-8 avec BOM, « ; »).
     """
     buffer = io.StringIO()
-    writer = csv.writer(buffer, delimiter=";", lineterminator="\r\n")
+    writer = csv.writer(buffer, delimiter=delimiter, lineterminator="\r\n")
     writer.writerow(headers)
     for row in rows:
         writer.writerow([_cell(value) for value in row])
-    return buffer.getvalue().encode("utf-8-sig")
+    return buffer.getvalue().encode(encoding)

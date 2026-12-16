@@ -1,5 +1,7 @@
 """Ce fichier sert à définir les schémas du tableau de bord de la collecte."""
 
+import datetime
+
 from pydantic import Field
 
 from app.schemas.common.base import ORMModel
@@ -40,6 +42,15 @@ class Breakdowns(ORMModel):
     )
 
 
+class DailyStats(ORMModel):
+    """Volumes d'une journée, selon la date de création des voix."""
+
+    date: datetime.date = Field(description="Jour (AAAA-MM-JJ).")
+    recordings: int
+    hours_recorded: float
+    hours_validated: float
+
+
 class DashboardOut(ORMModel):
     """Vue d'ensemble : volumes et équilibre des voix (âge, genre, région)."""
 
@@ -56,3 +67,6 @@ class DashboardOut(ORMModel):
     by_age_range: dict[str, int]
     by_region: dict[str, int]
     breakdowns: Breakdowns = Field(description="Enregistrements et heures (collectées, validées) par ligne.")
+    daily: list[DailyStats] = Field(
+        description="Les 30 derniers jours, du plus ancien à aujourd'hui, jours sans voix compris (à 0)."
+    )

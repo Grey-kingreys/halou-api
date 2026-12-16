@@ -1992,6 +1992,106 @@
         }
       }
     },
+    "/api/v1/admin/exports/dataset.zip": {
+      "get": {
+        "tags": [
+          "Administration : Tableau de bord"
+        ],
+        "summary": "Export Dataset Archive",
+        "description": "Jeu de données en ZIP : `audio/` (fichiers des voix), `metadata.csv` et `README.md`.\n\n`metadata.csv` est un CSV standard (« , », UTF-8) : le manifeste du CSV précédé de la colonne `file_name`\n(chemin du fichier dans l'archive, format « audiofolder » de Hugging Face). Un fichier audio absent du disque est\nignoré et compté dans `README.md`. Les voix retirées ne sont jamais exportées. Chaque export est tracé au journal.",
+        "operationId": "export_dataset_archive_api_v1_admin_exports_dataset_zip_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "languageCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Languagecode"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RecordingStatus",
+              "default": "valide"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/zip": {}
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/languages": {
       "get": {
         "tags": [
@@ -6562,6 +6662,37 @@
         "title": "ContributorUpdate",
         "description": "Modification du profil (par icônes)."
       },
+      "DailyStats": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date",
+            "description": "Jour (AAAA-MM-JJ)."
+          },
+          "recordings": {
+            "type": "integer",
+            "title": "Recordings"
+          },
+          "hoursRecorded": {
+            "type": "number",
+            "title": "Hoursrecorded"
+          },
+          "hoursValidated": {
+            "type": "number",
+            "title": "Hoursvalidated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "recordings",
+          "hoursRecorded",
+          "hoursValidated"
+        ],
+        "title": "DailyStats",
+        "description": "Volumes d'une journée, selon la date de création des voix."
+      },
       "DashboardOut": {
         "properties": {
           "contributors": {
@@ -6628,6 +6759,14 @@
           "breakdowns": {
             "$ref": "#/components/schemas/Breakdowns",
             "description": "Enregistrements et heures (collectées, validées) par ligne."
+          },
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/DailyStats"
+            },
+            "type": "array",
+            "title": "Daily",
+            "description": "Les 30 derniers jours, du plus ancien à aujourd'hui, jours sans voix compris (à 0)."
           }
         },
         "type": "object",
@@ -6644,7 +6783,8 @@
           "byGender",
           "byAgeRange",
           "byRegion",
-          "breakdowns"
+          "breakdowns",
+          "daily"
         ],
         "title": "DashboardOut",
         "description": "Vue d'ensemble : volumes et équilibre des voix (âge, genre, région)."
