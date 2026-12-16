@@ -1,0 +1,256 @@
+"""Spot what needs a moderator's eye: flagged voices, suspicious accounts, cross validators.
+
+Suspicious accounts and cross validators are computed on each read, without a table: the thresholds are the
+constants below. Removing a voice reuses the consent withdrawal: audio deleted, status "retire", never exported.
+"""
+
+from collections.abc import Sequence
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.authentication import AuthenticatedUser
+from app.core.constants import (
+    AuditAction,
+    FlagDecision,
+    FlagReason,
+    FlagStatus,
+    LogLevel,
+    RecordingStatus,
+    SuspicionReason,
+)
+from app.core.exceptions import ConflictError
+from app.core.storage import delete_recording_file
+from app.database.base import utcnow
+from app.database.models.collection.recording import Recording, RecordingFlag
+from app.database.repositories.collection.moderation_repository import RecordingFlagRepository
+from app.database.repositories.collection.recording_repository import RecordingRepository
+from app.schemas.collection.moderation import FlagResolutionIn
+from app.services.common.audit_service import AuditService
+
+
+MODULE = "Modération"
+
+# Suspicious accounts
+DAILY_RECORDINGS_LIMIT = 50  # voices recorded in a single day above which the volume is abnormal
+REJECTION_MIN_RECORDINGS = 10  # the rejection rate is only judged from this number of voices
+REJECTION_RATE_LIMIT = 0.5  # share of rejected voices from which the account is suspicious
+SAME_DURATION_TOLERANCE_MS = 150  # two lengths within 150 ms of each other are "nearly identical"
+SAME_DURATION_STREAK = 5  # number of consecutive nearly identical voices that makes the account suspicious
+
+# Cross validators
+CROSS_MIN_VOTES = 5  # minimum "yes" votes in each direction
+CROSS_MIN_SHARE = 0.5  # minimum share of each one's votes given to the other's voices
+
+
+def is_split(recording: Recording) -> bool:
+    """Split votes: a voice still pending with at least one "yes" and one "no"."""
+    return recording.status == RecordingStatus.PENDING and recording.votes_yes > 0 and recording.votes_no > 0
+
+
+def longest_same_duration_streak(durations: Sequence[int]) -> int:
+    """Longest run of consecutive lengths within `SAME_DURATION_TOLERANCE_MS` of the first one of the run."""
+    best = run = 0
+    start = None
+    for duration in durations:
+        if start is not None and abs(duration - start) <= SAME_DURATION_TOLERANCE_MS:
+            run += 1
+        else:
+            start, run = duration, 1
+        best = max(best, run)
+    return best
+
+
+class ModerationService:
+    """Moderation rules."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        """Set up the service with the request session."""
+        self.session = session
+        self.flags = RecordingFlagRepository(session)
+        self.recordings = RecordingRepository(session)
+
+    # ------------------------------------------------------------------ flagged voices
+    async def flagged_page(
+        self,
+        *,
+        status: FlagStatus,
+        reason: FlagReason | None,
+        language_code: str | None,
+        offset: int,
+        limit: int,
+    ) -> dict:
+        """Page of flagged voices, each with its reasons and its flags."""
+        stmt = self.flags.flagged_query(status=status, reason=reason, language_code=language_code)
+        recordings, total = await self.flags.paginate(stmt, offset=offset, limit=limit)
+        items = await self._describe(list(recordings), status)
+        return {"items": items, "total": total, "offset": offset, "limit": limit}
+
+    async def _describe(self, recordings: list[Recording], status: FlagStatus) -> list[dict]:
+        by_recording: dict[str, list[RecordingFlag]] = {r.id: [] for r in recordings}
+        for flag in await self.flags.for_recordings(list(by_recording)):
+            by_recording[flag.recording_id].append(flag)
+        items = []
+        for recording in recordings:
+            flags = by_recording[recording.id]
+            reasons = []
+            decided_split = status == FlagStatus.RESOLVED and any(
+                flag.source == FlagReason.SPLIT_VOTES for flag in flags
+            )
+            if is_split(recording) or decided_split:
+                reasons.append(FlagReason.SPLIT_VOTES)
+            if any(flag.source == FlagReason.MANUAL for flag in flags):
+                reasons.append(FlagReason.MANUAL)
+            items.append({"recording": recording, "status": status, "reasons": reasons, "flags": flags})
+        return items
+
+    async def flag(self, recording_id: str, reason: str, user: AuthenticatedUser) -> RecordingFlag:
+        """Flag a voice by hand.
+
+        Raises:
+            NotFoundError: unknown voice.
+            ConflictError: voice withdrawn, or already flagged and not yet resolved.
+        """
+        recording = await self.recordings.get_or_404(recording_id)
+        if recording.status == RecordingStatus.WITHDRAWN:
+            raise ConflictError("Cette voix est déjà retirée.")
+        if await self.flags.open_for(recording.id):
+            raise ConflictError("Cette voix est déjà signalée et attend une décision.")
+        flag = await self.flags.create(
+            recording_id=recording.id,
+            source=FlagReason.MANUAL,
+            reason=reason,
+            status=FlagStatus.OPEN,
+            created_by_id=user.id,
+            created_by_name=user.full_name,
+            created_at=utcnow(),
+        )
+        await AuditService(self.session).log(
+            actor=user.full_name,
+            actor_id=user.id,
+            action=AuditAction.CREATE,
+            module=MODULE,
+            resource=recording.id,
+            ip_address=user.ip,
+            details={"motif": reason},
+        )
+        return flag
+
+    async def resolve(self, recording_id: str, payload: FlagResolutionIn, user: AuthenticatedUser) -> dict:
+        """Keep or remove a flagged voice and close all its open flags.
+
+        Raises:
+            NotFoundError: unknown voice.
+            ConflictError: the voice is not flagged, or already withdrawn.
+        """
+        recording = await self.recordings.get_or_404(recording_id)
+        if recording.status == RecordingStatus.WITHDRAWN:
+            raise ConflictError("Cette voix est déjà retirée.")
+        open_flags = list(await self.flags.open_for(recording.id))
+        split_pending = is_split(recording) and not await self.flags.has_resolved(recording.id)
+        if not open_flags and not split_pending:
+            raise ConflictError("Cette voix n'est pas signalée.")
+
+        now = utcnow()
+        resolution = {
+            "status": FlagStatus.RESOLVED,
+            "decision": payload.decision,
+            "resolution_note": payload.note,
+            "resolved_by_id": user.id,
+            "resolved_by_name": user.full_name,
+            "resolved_at": now,
+        }
+        for flag in open_flags:
+            await self.flags.update(flag, **resolution)
+        if split_pending and not open_flags:
+            # Keeps the decision so that a voice with split votes does not come back in the list
+            await self.flags.create(
+                recording_id=recording.id, source=FlagReason.SPLIT_VOTES, created_at=now, **resolution
+            )
+
+        if payload.decision == FlagDecision.REMOVE:
+            for path in await self.recordings.withdraw_one(recording.id):
+                delete_recording_file(path)
+            await self.session.refresh(recording)
+        await AuditService(self.session).log(
+            actor=user.full_name,
+            actor_id=user.id,
+            action=AuditAction.STATUS,
+            module=MODULE,
+            resource=recording.id,
+            level=LogLevel.WARNING if payload.decision == FlagDecision.REMOVE else LogLevel.INFO,
+            ip_address=user.ip,
+            details={"decision": str(payload.decision), "note": payload.note or ""},
+        )
+        return (await self._describe([recording], FlagStatus.RESOLVED))[0]
+
+    # ------------------------------------------------------------------ suspicious accounts
+    async def suspicious_contributors(self) -> list[dict]:
+        """Contributors with an abnormal volume, a high rejection rate or a run of identical lengths."""
+        totals = await self.flags.contributor_totals()
+        per_day = await self.flags.max_recordings_per_day()
+        candidates = [cid for cid, _, count, _ in totals if count >= SAME_DURATION_STREAK]
+        durations: dict[str, list[int]] = {}
+        for cid, duration in await self.flags.durations_in_order(candidates):
+            durations.setdefault(cid, []).append(duration)
+
+        rows = []
+        for cid, language_code, count, rejected in totals:
+            rate = rejected / count if count else 0.0
+            max_day = per_day.get(cid, 0)
+            streak = longest_same_duration_streak(durations.get(cid, []))
+            reasons = []
+            if max_day >= DAILY_RECORDINGS_LIMIT:
+                reasons.append(SuspicionReason.DAILY_VOLUME)
+            if count >= REJECTION_MIN_RECORDINGS and rate >= REJECTION_RATE_LIMIT:
+                reasons.append(SuspicionReason.REJECTION_RATE)
+            if streak >= SAME_DURATION_STREAK:
+                reasons.append(SuspicionReason.SAME_DURATION)
+            if not reasons:
+                continue
+            rows.append(
+                {
+                    "contributor_id": cid,
+                    "language_code": language_code,
+                    "reason": reasons[0],
+                    "reasons": reasons,
+                    "recordings": count,
+                    "rejected": rejected,
+                    "rejection_rate": round(rate, 3),
+                    "max_recordings_per_day": max_day,
+                    "same_duration_streak": streak,
+                }
+            )
+        severity = list(SuspicionReason)
+        rows.sort(key=lambda row: (severity.index(row["reason"]), -len(row["reasons"]), -row["recordings"]))
+        return rows
+
+    # ------------------------------------------------------------------ cross validators
+    async def validator_pairs(self) -> list[dict]:
+        """Pairs of contributors who mostly give their "yes" votes to each other's voices."""
+        yes = {(listener, author): n for listener, author, n in await self.flags.yes_votes_by_pair(CROSS_MIN_VOTES)}
+        pairs = sorted({tuple(sorted(key)) for key in yes if key[0] != key[1] and (key[1], key[0]) in yes})
+        people = sorted({cid for pair in pairs for cid in pair})
+        totals = await self.flags.votes_by_listener(people)
+        languages = await self.flags.languages_of(people)
+        rows = []
+        for a, b in pairs:
+            a_to_b, b_to_a = yes[(a, b)], yes[(b, a)]
+            share_a, share_b = a_to_b / totals[a], b_to_a / totals[b]
+            if share_a < CROSS_MIN_SHARE or share_b < CROSS_MIN_SHARE:
+                continue
+            crossed = a_to_b + b_to_a
+            rows.append(
+                {
+                    "contributor_a": a,
+                    "contributor_b": b,
+                    "language_code": languages.get(a, ""),
+                    "votes_a_to_b": a_to_b,
+                    "votes_b_to_a": b_to_a,
+                    "share_a_to_b": round(share_a, 3),
+                    "share_b_to_a": round(share_b, 3),
+                    "crossed_votes": crossed,
+                    "rate": round(crossed / (totals[a] + totals[b]), 3),
+                }
+            )
+        rows.sort(key=lambda row: (-row["rate"], -row["crossed_votes"]))
+        return rows

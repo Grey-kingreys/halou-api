@@ -6,6 +6,8 @@ Crée, pour chaque langue active : trois consignes « décrire une image » (pho
 et une consigne texte d'appoint. Crée aussi un compte back-office de démo si DEMO_ADMIN_EMAIL et
 DEMO_ADMIN_PASSWORD sont renseignés dans .env (identifiants factices, jamais en dur).
 L'audio des consignes est un simple bip : à remplacer par de vraies voix enregistrées par des locuteurs natifs.
+Finally adds cases the Moderation page must spot: a suspicious account, a pair of cross validators and two
+flagged voices.
 """
 
 import asyncio
@@ -14,7 +16,7 @@ import io
 import random
 import sys
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 
@@ -28,6 +30,8 @@ from app.core.constants import (
     AgeRange,
     ConsentMethod,
     ContentStatus,
+    FlagReason,
+    FlagStatus,
     Gender,
     RecordingStatus,
     Region,
@@ -41,7 +45,8 @@ from app.database.base import utcnow
 from app.database.models.collection.account import Account
 from app.database.models.collection.contributor import Contributor
 from app.database.models.collection.prompt import Prompt
-from app.database.models.collection.recording import Recording, Validation
+from app.database.models.collection.recording import Recording, RecordingFlag, Validation
+from app.database.models.common.user import User
 from app.database.repositories.collection.language_repository import LanguageRepository
 from app.database.repositories.common.user_repository import RoleRepository, UserRepository
 from app.database.session import dispose_engine, session_scope
@@ -205,6 +210,165 @@ async def seed_demo_voices() -> None:
     print(f"Voix de démonstration : {created_contributors} contributeur(s) et {created_recordings} voix créés")
 
 
+MODERATION_FLAG_REASONS = (
+    "Fort bruit de fond, à réécouter.",
+    "La voix ne semble pas répondre à la mission.",
+)
+
+
+async def seed_moderation_cases() -> None:
+    """Add cases that moderation must spot (idempotent).
+
+    A suspicious account (12 voices on the same day, of the same length, 8 of them rejected), a pair of contributors
+    who only say "yes" to each other's voices, and two voices flagged by an administrator.
+    """
+    now = utcnow()
+    created = 0
+    async with session_scope() as session:
+        languages = [lang.code for lang in await LanguageRepository(session).list_ordered(active_only=True)]
+        if not languages:
+            return
+        language = languages[0]
+        prompt_id = (
+            await session.execute(
+                select(Prompt.id).where(Prompt.language_code == language, Prompt.status == ContentStatus.PUBLISHED)
+            )
+        ).scalar()
+
+        async def ensure_person(kind: str, index: int) -> Contributor:
+            person = await session.get(Contributor, _demo_id(kind, index))
+            if person is None:
+                joined = now - timedelta(days=DEMO_DAYS)
+                person = Contributor(
+                    id=_demo_id(kind, index),
+                    token_hash=hash_device_token(f"demo-{kind}-device-{index}"),
+                    language_code=language,
+                    consent_method=ConsentMethod.BUTTON,
+                    consent_version=settings.CONSENT_VERSION,
+                    consent_given_at=joined,
+                    last_seen_at=now,
+                    created_at=joined,
+                    age_range=AgeRange.A25_34,
+                    gender=Gender.MALE,
+                    region=Region.CONAKRY,
+                )
+                session.add(person)
+                await session.flush()
+            return person
+
+        async def ensure_voice(
+            author: Contributor,
+            recording_id: str,
+            at: datetime,
+            status: RecordingStatus,
+            duration_ms: int = 4000,
+            **votes: int,
+        ) -> bool:
+            if await session.get(Recording, recording_id) is not None:
+                return False
+            upload = UploadFile(
+                file=io.BytesIO(tone_wav(duration_ms / 1000, 440, 8000)), filename=f"{recording_id}.wav"
+            )
+            stored = await save_recording(upload, language, recording_id, at.strftime("%Y/%m"))
+            session.add(
+                Recording(
+                    id=recording_id,
+                    contributor_id=author.id,
+                    prompt_id=prompt_id,
+                    language_code=language,
+                    status=status,
+                    audio_path=stored.relative_path,
+                    mime_type=stored.mime_type,
+                    size_bytes=stored.size_bytes,
+                    duration_ms=duration_ms,
+                    checksum_sha256=stored.sha256,
+                    recorded_at=at,
+                    received_at=at,
+                    speaker_age_range=author.age_range,
+                    speaker_gender=author.gender,
+                    speaker_region=author.region,
+                    created_at=at,
+                    updated_at=at,
+                    **votes,
+                )
+            )
+            await session.flush()
+            return True
+
+        # Suspicious account: a burst of identical voices, most of them rejected
+        suspect = await ensure_person("suspect", 0)
+        burst = now - timedelta(days=1)
+        for i in range(12):
+            rejected = i < 8
+            created += await ensure_voice(
+                suspect,
+                _demo_id("suspect-recording", i),
+                burst + timedelta(minutes=i),
+                RecordingStatus.REJECTED if rejected else RecordingStatus.PENDING,
+                votes_no=3 if rejected else 0,
+            )
+
+        # Cross validators: each one says "yes" to every voice of the other, and to nothing else
+        pair = [await ensure_person("pair", 0), await ensure_person("pair", 1)]
+        for side, author in enumerate(pair):
+            listener = pair[1 - side]
+            for i in range(6):
+                recording_id = _demo_id(f"pair-recording-{side}", i)
+                at = now - timedelta(days=2, hours=i)
+                # Lengths differ so that the pair is not also listed as a suspicious account
+                duration_ms = 3000 + i * 700
+                if await ensure_voice(author, recording_id, at, RecordingStatus.PENDING, duration_ms, votes_yes=1):
+                    created += 1
+                    session.add(
+                        Validation(
+                            id=_demo_id(f"pair-vote-{side}", i),
+                            recording_id=recording_id,
+                            contributor_id=listener.id,
+                            vote=Vote.YES,
+                            created_at=at + timedelta(minutes=30),
+                        )
+                    )
+                    await session.flush()
+
+        # Two voices flagged by hand by an administrator
+        admin = (await session.execute(select(User).order_by(User.created_at).limit(1))).scalar()
+        candidates = (
+            (
+                await session.execute(
+                    select(Recording.id)
+                    .where(
+                        Recording.id.in_([_demo_id("recording", n) for n in range(DEMO_RECORDINGS)]),
+                        Recording.status == RecordingStatus.PENDING,
+                        Recording.votes_no == 0,
+                    )
+                    .order_by(Recording.received_at.desc())
+                    .limit(len(MODERATION_FLAG_REASONS))
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for index, (recording_id, reason) in enumerate(zip(candidates, MODERATION_FLAG_REASONS, strict=False)):
+            flag_id = _demo_id("flag", index)
+            if await session.get(RecordingFlag, flag_id) is not None:
+                continue
+            session.add(
+                RecordingFlag(
+                    id=flag_id,
+                    recording_id=recording_id,
+                    source=FlagReason.MANUAL,
+                    reason=reason,
+                    status=FlagStatus.OPEN,
+                    created_by_id=admin.id if admin else None,
+                    created_by_name=admin.full_name if admin else None,
+                    created_at=now,
+                )
+            )
+            created += 1
+        await session.flush()
+    print(f"Cas de modération de démonstration : {created} élément(s) créé(s)")
+
+
 def _demo_id(kind: str, index: int) -> str:
     """Deterministic identifier of a demo row, so a rerun finds what it already created."""
     return str(uuid.uuid5(DEMO_NAMESPACE, f"{kind}-{index}"))
@@ -217,6 +381,7 @@ async def main() -> None:
     await ensure_demo_account()
     await ensure_demo_missions(refresh_existing=True)
     await seed_demo_voices()
+    await seed_moderation_cases()
     await dispose_engine()
 
 
