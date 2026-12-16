@@ -16,7 +16,7 @@ class User(TimestampMixin, Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     full_name: Mapped[str] = mapped_column(String(150))
-    hashed_password: Mapped[str] = mapped_column(String(255))
+    hashed_password: Mapped[str | None] = mapped_column(String(255))  # None until the invited person sets it
     role_id: Mapped[int] = mapped_column(ForeignKey("roles.id"))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     failed_login_count: Mapped[int] = mapped_column(Integer, default=0)
@@ -26,6 +26,11 @@ class User(TimestampMixin, Base):
     last_login_ip: Mapped[str | None] = mapped_column(String(64))
 
     role = relationship("Role", back_populates="users", lazy="joined")
+
+    @property
+    def invitation_pending(self) -> bool:
+        """Vrai tant que la personne invitée n'a pas choisi son mot de passe."""
+        return self.hashed_password is None
 
     @property
     def role_name(self) -> str:

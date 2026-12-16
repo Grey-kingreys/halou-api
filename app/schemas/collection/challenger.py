@@ -4,7 +4,7 @@ from typing import Self
 
 from pydantic import EmailStr, Field, model_validator
 
-from app.core.constants import VerificationChannel
+from app.core.constants import AgeRange, Gender, Region, VerificationChannel
 from app.schemas.collection.contributor import ContributorOut
 from app.schemas.common.base import InputModel, ORMModel
 
@@ -33,6 +33,15 @@ class ChallengerConfirmIn(ChallengerTargetIn):
     code: str = Field(pattern=r"^\d{6}$", examples=["123456"], description="Les 6 chiffres reçus.")
 
 
+class ChallengerProfileIn(InputModel):
+    """Profil complet d'un compte Challenger : nom, tranche d'âge, genre et région."""
+
+    name: str = Field(min_length=1, max_length=80, examples=["Mariama Diallo"])
+    age_range: AgeRange
+    gender: Gender
+    region: Region
+
+
 class CodeRequestOut(ORMModel):
     """Réponse à la demande de code."""
 
@@ -50,6 +59,9 @@ class ChallengerOut(ORMModel):
     contributor: ContributorOut
     joined_existing_account: bool = Field(
         description="Vrai si ce téléphone a rejoint un compte qui existait déjà (ses points s'ajoutent à ceux du compte)."
+    )
+    profile_complete: bool = Field(
+        description="Vrai si le compte a déjà son nom, sa tranche d'âge, son genre et sa région (inutile de les redemander)."
     )
 
 

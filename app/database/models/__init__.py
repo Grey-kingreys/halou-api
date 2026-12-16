@@ -8,6 +8,7 @@ from app.database.models.collection.recording import Recording, RecordingFlag, V
 from app.database.models.common.audit_log import AuditLog
 from app.database.models.common.role import Role
 from app.database.models.common.user import User
+from app.database.models.common.user_invitation import UserInvitation
 
 
 __all__ = [
@@ -21,6 +22,7 @@ __all__ = [
     "RecordingFlag",
     "Role",
     "User",
+    "UserInvitation",
     "Validation",
     "VerificationCode",
     "VoiceGuide",

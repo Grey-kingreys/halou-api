@@ -24,11 +24,16 @@ class Settings(BaseSettings):
     API_V1_PREFIX: str = "/api/v1"
     TIMEZONE: str = "Africa/Conakry"
     PUBLIC_SITE_URL: str = "http://localhost:5173"
+    ADMIN_WEB_URL: str = (
+        "http://localhost:4101"  # adresse publique du back-office web (liens des emails), sans « / » final
+    )
     CORS_ORIGINS: list[str] = ["http://localhost:4101", "http://localhost:4102"]
 
     # Demo back-office account created by scripts/seed_demo.py (fake credentials; empty = no account)
     DEMO_ADMIN_EMAIL: str = ""
     DEMO_ADMIN_PASSWORD: str = ""
+    # Demo missions (published prompts with images and a beep) created at startup by scripts/init_db.py
+    DEMO_MISSIONS: bool = False
 
     # --- Sécurité ----------------------------------------------------------
     SECRET_KEY: str = _DEV_SECRET
@@ -111,6 +116,12 @@ class Settings(BaseSettings):
             f"postgresql+asyncpg://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}"
             f"@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
         )
+
+    @field_validator("ADMIN_WEB_URL")
+    @classmethod
+    def _strip_trailing_slash(cls, value: str) -> str:
+        """Retire le « / » final de l'adresse du back-office pour construire les liens sans doublon."""
+        return value.strip().rstrip("/")
 
     @field_validator("DATABASE_URL_OVERRIDE", mode="before")
     @classmethod

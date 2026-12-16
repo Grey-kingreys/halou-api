@@ -43,6 +43,16 @@ class Contributor(TimestampMixin, Base):
         return ContributorMode.CHALLENGER if self.account_id else ContributorMode.SIMPLE
 
     @property
+    def name(self) -> str | None:
+        """Nom du compte Challenger, ou None."""
+        return self.account.display_name if self.account else None
+
+    @property
+    def profile_complete(self) -> bool:
+        """Vrai si le compte Challenger a son profil complet (nom, âge, genre, région)."""
+        return bool(self.account and self.account.profile_complete)
+
+    @property
     def phone_masked(self) -> str | None:
         """Numéro du compte, masqué (+224*******12), ou None."""
         return mask_phone(self.account.phone) if self.account and self.account.phone else None

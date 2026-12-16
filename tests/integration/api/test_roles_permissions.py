@@ -2,7 +2,7 @@
 
 from httpx import AsyncClient
 
-from tests.conftest import PASSWORD
+from tests.conftest import PASSWORD, set_password
 
 
 ROLES = "/api/v1/admin/roles"
@@ -111,9 +111,10 @@ async def test_custom_role_lifecycle(client: AsyncClient, admin_headers: dict) -
     assert (role["name"], role["description"], role["isSystem"]) == ("Communication", "Réseaux sociaux", False)
     assert role["permissions"] == ["prompts:read", "prompts:write"] and role["defaultPermissions"] == []
 
-    account = {"email": "com@test.gn", "fullName": "Kadiatou Diallo", "role": "Communication", "password": PASSWORD}
+    account = {"email": "com@test.gn", "fullName": "Kadiatou Diallo", "role": "Communication"}
     user = await client.post("/api/v1/admin/users", json=account, headers=admin_headers)
     assert user.status_code == 201, user.text
+    await set_password("com@test.gn")
     login = await client.post("/api/v1/auth/login", json={"email": "com@test.gn", "password": PASSWORD})
     me = (
         await client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {login.json()['accessToken']}"})
