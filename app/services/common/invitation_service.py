@@ -143,8 +143,12 @@ class InvitationService:
             InvalidInvitationError: lien invalide.
         """
         user = await self.get_valid_user(token)
+        now = utcnow()
+        # Two simultaneous requests with the same link: only the one that consumes it goes on.
+        if not await self.invitations.claim(_hash_token(token), now):
+            raise InvalidInvitationError()
         user.hashed_password = hash_password(password)
-        await self.invitations.consume_pending(user.id, utcnow())
+        await self.invitations.consume_pending(user.id, now)
         await AuditService(self.session).log(
             actor=user.full_name,
             actor_id=user.id,

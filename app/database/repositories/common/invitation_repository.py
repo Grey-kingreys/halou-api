@@ -26,6 +26,23 @@ class InvitationRepository(BaseRepository[UserInvitation]):
         result = await self.session.execute(select(UserInvitation).where(UserInvitation.token_hash == token_hash))
         return result.scalar_one_or_none()
 
+    async def claim(self, token_hash: str, now: datetime) -> bool:
+        """Consomme une invitation de façon atomique : une seule requête concurrente peut gagner.
+
+        Args:
+            token_hash: empreinte SHA-256 (hexadécimal) du jeton.
+            now: instant de la consommation.
+
+        Returns:
+            True si cette requête a consommé l'invitation, False si elle l'était déjà.
+        """
+        result = await self.session.execute(
+            update(UserInvitation)
+            .where(UserInvitation.token_hash == token_hash, UserInvitation.consumed_at.is_(None))
+            .values(consumed_at=now)
+        )
+        return result.rowcount == 1
+
     async def consume_pending(self, user_id: str, now: datetime) -> None:
         """Invalide les invitations encore ouvertes d'un compte.
 
