@@ -31,7 +31,7 @@ async def test_languages_and_offline_pack(client: AsyncClient, seeded: None) -> 
     pack = (await client.get("/api/v1/languages/fuf/pack")).json()
     assert pack["language"]["nameAudioUrl"] == "/media/languages/fuf/name.mp3"
     assert pack["language"]["nativeName"] == "Pulaar"
-    assert "appuyer_pour_parler" in pack["missingVoiceGuides"]
+    assert "consigne_mission" in pack["missingVoiceGuides"]
     assert {o["code"] for o in pack["options"]["genders"]} == {"femme", "homme", "non_precise"}
     assert (await client.get("/api/v1/languages/xxx/pack")).status_code == 404
 

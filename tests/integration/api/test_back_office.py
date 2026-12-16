@@ -6,6 +6,8 @@ from datetime import UTC, datetime
 
 from httpx import AsyncClient
 
+from app.database import models as m
+from app.database.session import session_scope
 from tests.conftest import make_wav
 
 
@@ -53,16 +55,33 @@ async def test_prompt_cannot_be_published_without_voice(client: AsyncClient, lin
 
 
 async def test_voice_guide_upload_fills_pack(client: AsyncClient, linguist_headers: dict) -> None:
-    files = {"file": ("bienvenue.wav", make_wav(), "audio/wav")}
+    files = {"file": ("guide.wav", make_wav(), "audio/wav")}
     response = await client.put(
-        "/api/v1/admin/languages/emk/voice-guides/bienvenue", headers=linguist_headers, files=files
+        "/api/v1/admin/languages/emk/voice-guides/consentement", headers=linguist_headers, files=files
     )
     assert response.status_code == 200
     pack = (await client.get("/api/v1/languages/emk/pack")).json()
-    assert pack["voiceGuides"]["bienvenue"].startswith("/media/guides/emk/")
-    assert "bienvenue" not in pack["missingVoiceGuides"]
-    bad = await client.put("/api/v1/admin/languages/emk/voice-guides/inconnu", headers=linguist_headers, files=files)
-    assert bad.status_code == 422
+    assert pack["voiceGuides"]["consentement"].startswith("/media/guides/emk/")
+    assert "consentement" not in pack["missingVoiceGuides"]
+    for old in ("bienvenue", "consigne_audio", "inconnu"):
+        bad = await client.put(f"/api/v1/admin/languages/emk/voice-guides/{old}", headers=linguist_headers, files=files)
+        assert bad.status_code == 422
+
+
+async def test_only_four_voice_guides_are_expected(client: AsyncClient, seeded: None) -> None:
+    keys = (await client.get("/api/v1/profile-options")).json()["voiceGuideKeys"]
+    assert list(keys) == ["choisir_langue", "consentement", "aucune_mission", "consigne_mission"]
+    pack = (await client.get("/api/v1/languages/fuf/pack")).json()
+    assert pack["missingVoiceGuides"] == sorted(keys)
+
+
+async def test_old_guide_rows_are_ignored(client: AsyncClient, linguist_headers: dict) -> None:
+    async with session_scope() as session:
+        session.add(m.VoiceGuide(language_code="emk", key="bienvenue", audio_url="/media/guides/emk/old.ogg"))
+    pack = (await client.get("/api/v1/languages/emk/pack")).json()
+    assert "bienvenue" not in pack["voiceGuides"]
+    listed = (await client.get("/api/v1/admin/languages/emk/voice-guides", headers=linguist_headers)).json()
+    assert listed == []
 
 
 async def test_review_dashboard_and_export(

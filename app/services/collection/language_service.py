@@ -38,7 +38,7 @@ def profile_options() -> dict:
 
     def opts(labels: dict, prefix: str) -> list[dict]:
         return [
-            {"code": str(code), "label": label, "icon": f"{prefix}-{code}", "voice_guide_key": f"{prefix}_{code}"}
+            {"code": str(code), "label": label, "icon": f"{prefix}-{code}", "voice_guide_key": None}
             for code, label in labels.items()
         ]
 
@@ -151,9 +151,7 @@ class LanguageService:
     ) -> VoiceGuide:
         """Téléverse (ou remplace) le guide vocal `key` d'une langue."""
         await self.languages.get_or_404(code)
-        if key not in VOICE_GUIDE_KEYS and not key.startswith(
-            ("age_", "genre_", "region_", "raison_", "theme_", "consigne_")
-        ):
+        if key not in VOICE_GUIDE_KEYS:
             raise ValidationError(
                 "Clé de guide vocal inconnue.", details={"key": key, "allowed": sorted(VOICE_GUIDE_KEYS)}
             )

@@ -1,6 +1,8 @@
 """Ce fichier sert à passer en mode Challenger (compte par téléphone ou email) et à lire ses points."""
 
-from fastapi import APIRouter, Depends, status
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Query, status
 
 from app.api.dependencies import CurrentChallengerContributor, CurrentContributor, DbSession
 from app.api.v1.app.contributors import _out
@@ -12,6 +14,7 @@ from app.schemas.collection.challenger import (
     ChallengerProfileIn,
     ChallengerTargetIn,
     CodeRequestOut,
+    LeaderboardOut,
     PointsOut,
 )
 from app.schemas.collection.contributor import ContributorOut
@@ -76,3 +79,19 @@ async def save_challenger_profile(
 async def get_my_points(contributor: CurrentContributor, session: DbSession) -> dict:
     """Points confirmés ou en attente, série de jours et bonus (à annoncer à voix haute)."""
     return await PointsService(session).summary(contributor)
+
+
+@router.get("/me/leaderboard", response_model=LeaderboardOut, responses=error_responses(403))
+async def get_leaderboard(
+    contributor: CurrentChallengerContributor,
+    session: DbSession,
+    period: Annotated[
+        Literal["week", "all"], Query(description="`week` : depuis lundi 00h ; `all` : depuis toujours.")
+    ] = "week",
+) -> dict:
+    """Classement des Challengers par points confirmés : les 10 premiers et votre place.
+
+    Seuls les comptes avec des points sur la période apparaissent. Les noms sont raccourcis (« Mariama D. »).
+    Un téléphone sans compte reçoit `compte_requis` (403).
+    """
+    return await PointsService(session).leaderboard(contributor, period)

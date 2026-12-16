@@ -62,7 +62,7 @@ erDiagram
 | Table | Points clés |
 | --- | --- |
 | `languages` | Code ISO 639-3 (`fuf` Pular, `sus` Soussou, `emk` Malinké), couleur du bouton, activation. |
-| `voice_guides` | Phrase de l'interface dite dans la langue (`bienvenue`, `appuyer_pour_parler`…). Clés : `VOICE_GUIDE_KEYS`. |
+| `voice_guides` | Les 4 audios dits dans la langue aux personnes non connectées : `choisir_langue`, `consentement`, `aucune_mission`, `consigne_mission`. Clés : `VOICE_GUIDE_KEYS` ; les lignes d'anciennes clés sont ignorées. |
 | `prompts` | Consigne : `ecouter_repeter`, `decrire_image`, `repondre_question`, `parole_libre`. Publiable seulement si elle a son audio (et son image pour `decrire_image`). |
 | `contributors` | Aucune identité. Langue, tranche d'âge, genre, région, variante (facultatifs), consentement (méthode, version, date, audio du « oui »). |
 | `recordings` | Identifiant créé par le téléphone (idempotence). Profil du locuteur figé à l'enregistrement. Fichier, format, durée, SHA-256, votes, transcription, contrôle. |
