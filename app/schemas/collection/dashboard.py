@@ -70,3 +70,32 @@ class DashboardOut(ORMModel):
     daily: list[DailyStats] = Field(
         description="Les 30 derniers jours, du plus ancien à aujourd'hui, jours sans voix compris (à 0)."
     )
+
+
+class DatasetRowOut(ORMModel):
+    """Une voix du jeu de données : les colonnes du CSV d'export (même ordre) et l'adresse d'écoute."""
+
+    id: str
+    id_consigne: str | None
+    mot_fr: str | None
+    phrase_fr: str | None
+    langue: str
+    fichier: str | None
+    duree_ms: int
+    format: str
+    type_consigne: str | None
+    theme: str | None
+    texte_langue: str | None
+    texte_fr: str | None
+    transcription: str | None
+    age: str | None
+    genre: str | None
+    region: str | None
+    variante: str | None
+    votes_oui: int
+    votes_non: int
+    enregistre_le: datetime.datetime
+    sha256: str
+    audio_url: str | None = Field(
+        description="Adresse de l'écoute (GET, jeton du back-office requis, droit « Écouter les enregistrements »)."
+    )

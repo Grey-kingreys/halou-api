@@ -1,12 +1,14 @@
 """Ce fichier sert à lire et écrire les enregistrements et les écoutes de validation."""
 
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Select, case, func, select, update
+from sqlalchemy import Select, case, func, or_, select, update
 
 from app.core.constants import ContributorMode, RecordingStatus, Vote
 from app.database.models.collection.contributor import Contributor
+from app.database.models.collection.prompt import Prompt
 from app.database.models.collection.recording import Recording, Validation
 from app.database.repositories.base import BaseRepository
 
@@ -87,12 +89,60 @@ class RecordingRepository(BaseRepository[Recording]):
         )
         return [(value, status, int(n), int(ms)) for value, status, n, ms in (await self.session.execute(stmt)).all()]
 
-    async def export_rows(self, *, language_code: str | None, status: str) -> Sequence[Recording]:
-        """Enregistrements à exporter (jamais les retirés)."""
+    def dataset_query(
+        self,
+        *,
+        language_code: str | None,
+        status: str,
+        recorded_from: datetime | None = None,
+        recorded_until: datetime | None = None,
+        search: str | None = None,
+    ) -> Select:
+        """Voix du jeu de données (jamais les retirées), les plus récentes d'abord.
+
+        Args:
+            language_code: langue, ou None pour toutes.
+            status: statut des voix.
+            recorded_from: début inclus de la date d'enregistrement.
+            recorded_until: fin exclue de la date d'enregistrement.
+            search: texte cherché dans l'identifiant, la transcription et les textes de la consigne.
+        """
         stmt = select(Recording).where(Recording.status == status, Recording.audio_path.is_not(None))
         if language_code:
             stmt = stmt.where(Recording.language_code == language_code)
-        return (await self.session.execute(stmt.order_by(Recording.received_at))).unique().scalars().all()
+        if recorded_from is not None:
+            stmt = stmt.where(Recording.recorded_at >= recorded_from)
+        if recorded_until is not None:
+            stmt = stmt.where(Recording.recorded_at < recorded_until)
+        if search and search.strip():
+            pattern = self.like_pattern(search)
+            matching_prompts = select(Prompt.id).where(
+                or_(
+                    *(
+                        column.ilike(pattern, escape="\\")
+                        for column in (
+                            Prompt.word_fr,
+                            Prompt.sentence_fr,
+                            Prompt.text_fr,
+                            Prompt.text_native,
+                            Prompt.theme,
+                        )
+                    )
+                )
+            )
+            stmt = stmt.where(
+                or_(
+                    Recording.id.ilike(pattern, escape="\\"),
+                    Recording.transcription.ilike(pattern, escape="\\"),
+                    Recording.prompt_id.in_(matching_prompts),
+                )
+            )
+        return stmt.order_by(Recording.received_at.desc(), Recording.id)
+
+    async def export_rows(self, **filters: Any) -> Sequence[Recording]:
+        """Enregistrements à exporter (mêmes filtres que `dataset_query`), les plus anciens d'abord."""
+        stmt = self.dataset_query(**filters).order_by(None).order_by(Recording.received_at, Recording.id)
+        return (await self.session.execute(stmt)).unique().scalars().all()
 
 
 class ValidationRepository(BaseRepository[Validation]):

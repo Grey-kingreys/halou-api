@@ -5,7 +5,8 @@ import tempfile
 import zipfile
 from collections import defaultdict
 from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -37,6 +38,43 @@ EXPORT_HEADERS = (
 DAILY_DAYS = 30
 
 
+@dataclass(frozen=True)
+class DatasetFilters:
+    """Filtres communs à la liste « Données » et aux exports CSV et ZIP (mêmes lignes dans les trois)."""
+
+    language_code: str | None = None
+    status: RecordingStatus = RecordingStatus.VALIDATED
+    date_from: date | None = None
+    date_to: date | None = None
+    search: str | None = None
+
+    def query_args(self) -> dict[str, Any]:
+        """Arguments de `RecordingRepository.dataset_query` (jours en heure locale, bornes converties en UTC)."""
+        if self.date_from and self.date_to and self.date_from > self.date_to:
+            raise ValidationError("La date de début doit précéder la date de fin.", details={"field": "dateFrom"})
+        zone = ZoneInfo(settings.TIMEZONE)
+
+        def midnight(day: date) -> datetime:
+            return datetime.combine(day, time.min, zone).astimezone(UTC)
+
+        return {
+            "language_code": self.language_code,
+            "status": self.status,
+            "recorded_from": midnight(self.date_from) if self.date_from else None,
+            "recorded_until": midnight(self.date_to + timedelta(days=1)) if self.date_to else None,
+            "search": self.search,
+        }
+
+    def label(self) -> str:
+        """Résumé lisible pour le journal des exports."""
+        parts = [self.language_code or "toutes langues", str(self.status)]
+        if self.date_from or self.date_to:
+            parts.append(f"{self.date_from or '…'} au {self.date_to or '…'}")
+        if self.search and self.search.strip():
+            parts.append(f"« {self.search.strip()} »")
+        return " · ".join(parts)
+
+
 def _hours(ms: int) -> float:
     return round(ms / 3_600_000, 2)
 
@@ -66,6 +104,13 @@ def _manifest_row(r: Recording) -> tuple[Any, ...]:
         r.recorded_at,
         r.checksum_sha256,
     )
+
+
+def dataset_row(r: Recording) -> dict[str, Any]:
+    """Ligne « Données » : les colonnes du CSV (EXPORT_HEADERS) en champs, plus l'adresse d'écoute du back-office."""
+    row = dict(zip(EXPORT_HEADERS, _manifest_row(r), strict=True))
+    row["audio_url"] = f"{settings.API_V1_PREFIX}/admin/recordings/{r.id}/audio" if r.audio_path else None
+    return row
 
 
 def _write_archive(entries: Sequence[tuple[Path | None, str, int, tuple[Any, ...]]], scope: str, status: str) -> Path:
@@ -232,14 +277,18 @@ class DashboardService:
             "daily": daily,
         }
 
-    async def export_manifest(
-        self, language_code: str | None, status: RecordingStatus, user: AuthenticatedUser
-    ) -> bytes:
+    async def list_dataset(self, filters: DatasetFilters, *, offset: int, limit: int) -> dict:
+        """Une page des voix du jeu de données (mêmes lignes que les exports), les plus récentes d'abord."""
+        stmt = self.recordings.dataset_query(**filters.query_args())
+        rows, total = await self.recordings.paginate(stmt, offset=offset, limit=limit)
+        return {"items": [dataset_row(r) for r in rows], "total": total, "offset": offset, "limit": limit}
+
+    async def export_manifest(self, filters: DatasetFilters, user: AuthenticatedUser) -> bytes:
         """Manifeste CSV du jeu de données (une ligne par voix ; jamais les voix retirées). Tracé au journal."""
-        rows = await self._export_rows(language_code, status, user, archive=False)
+        rows = await self._export_rows(filters, user, archive=False)
         return build_csv(EXPORT_HEADERS, (_manifest_row(r) for r in rows))
 
-    async def export_archive(self, language_code: str | None, status: RecordingStatus, user: AuthenticatedUser) -> Path:
+    async def export_archive(self, filters: DatasetFilters, user: AuthenticatedUser) -> Path:
         """ZIP du jeu de données avec les fichiers audio (jamais les voix retirées). Tracé au journal.
 
         Un fichier audio absent du disque est ignoré et compté dans README.md, sans faire échouer l'export.
@@ -247,7 +296,7 @@ class DashboardService:
         Returns:
             Le chemin d'un fichier temporaire, à supprimer une fois envoyé.
         """
-        rows = await self._export_rows(language_code, status, user, archive=True)
+        rows = await self._export_rows(filters, user, archive=True)
         entries = []
         for r in rows:
             try:
@@ -255,19 +304,21 @@ class DashboardService:
             except ValidationError:
                 path = None
             entries.append((path, r.language_code, r.duration_ms, _manifest_row(r)))
-        return await asyncio.to_thread(_write_archive, entries, language_code or "toutes langues", status)
+        return await asyncio.to_thread(
+            _write_archive, entries, filters.language_code or "toutes langues", filters.status
+        )
 
     async def _export_rows(
-        self, language_code: str | None, status: RecordingStatus, user: AuthenticatedUser, *, archive: bool
+        self, filters: DatasetFilters, user: AuthenticatedUser, *, archive: bool
     ) -> Sequence[Recording]:
         """Voix à exporter, et trace de l'export au journal."""
-        rows = await self.recordings.export_rows(language_code=language_code, status=status)
+        rows = await self.recordings.export_rows(**filters.query_args())
         await AuditService(self.session).log(
             actor=user.full_name,
             actor_id=user.id,
             action=AuditAction.EXPORT,
             module="Jeu de données",
-            resource=f"{language_code or 'toutes langues'} · {status}{' · avec audios' if archive else ''}",
+            resource=f"{filters.label()}{' · avec audios' if archive else ''}",
             level=LogLevel.WARNING,
             ip_address=user.ip,
             details={"rows": len(rows)},

@@ -11,13 +11,9 @@ L'audio des consignes est un simple bip : à remplacer par de vraies voix enregi
 import asyncio
 import hashlib
 import io
-import math
 import random
-import shutil
-import struct
 import sys
 import uuid
-import wave
 from datetime import timedelta
 from pathlib import Path
 
@@ -25,7 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi import UploadFile
-from sqlalchemy import select, update
+from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.constants import (
@@ -33,7 +29,6 @@ from app.core.constants import (
     ConsentMethod,
     ContentStatus,
     Gender,
-    PromptKind,
     RecordingStatus,
     Region,
     RejectionReason,
@@ -52,9 +47,9 @@ from app.database.repositories.common.user_repository import RoleRepository, Use
 from app.database.session import dispose_engine, session_scope
 from app.services.collection.contributor_service import hash_device_token
 from app.services.collection.points_service import PointsService
+from scripts.seed_missions import ensure_demo_missions, tone_wav
 
 
-IMAGES_DIR = Path(__file__).resolve().parent / "demo_images"
 DEMO_SEED = 20261216
 DEMO_NAMESPACE = uuid.UUID("6b1c7e0e-3f4a-4c52-9a6e-5d0a1b2c3d4e")
 DEMO_CONTRIBUTORS = 40
@@ -67,36 +62,6 @@ STATUS_MIX = (
     (RecordingStatus.REJECTED, 45),
     (RecordingStatus.WITHDRAWN, 15),
 )
-
-# (theme, instruction, French word, French sentence) ; each theme has a photo IMAGES_DIR / f"{theme}.jpg"
-# (credits in demo_images/CREDITS.md). Word and sentence are the dataset labels of the voices recorded on it.
-IMAGE_PROMPTS = (
-    ("chaise", "Décrivez cette chaise.", "chaise", "Une chaise en bois."),
-    ("riz", "Décrivez ces grains de riz.", "riz", "Des grains de riz de plusieurs couleurs."),
-    ("visage", "Décrivez ce visage.", "visage", "Le visage d'une femme qui sourit."),
-)
-# Themes of the former SVG illustrations: unpublished (not deleted) so existing voices keep their prompt
-RETIRED_THEMES = ("home", "market", "farm", "health", "transport")
-TEXT_PROMPT = (PromptKind.REPEAT, "salutations", "Bonjour, comment allez-vous ?")
-
-
-def tone_wav(seconds: float = 0.6, freq: int = 660, rate: int = 16000) -> bytes:
-    """Sine tone as a mono 16-bit WAV (`freq` is an integer so one second of samples tiles exactly)."""
-    cycle = b"".join(struct.pack("<h", int(8000 * math.sin(2 * math.pi * freq * i / rate))) for i in range(rate))
-    count = int(seconds * rate)
-    frames = (cycle * (count // rate + 1))[: count * 2]
-    buffer = io.BytesIO()
-    with wave.open(buffer, "wb") as wav:
-        wav.setnchannels(1)
-        wav.setsampwidth(2)
-        wav.setframerate(rate)
-        wav.writeframes(frames)
-    return buffer.getvalue()
-
-
-def beep_wav() -> bytes:
-    """Bip de 0,6 s à 660 Hz (16 kHz mono)."""
-    return tone_wav()
 
 
 async def ensure_demo_account() -> None:
@@ -250,64 +215,7 @@ async def main() -> None:
     if settings.is_production:
         sys.exit("Données de démonstration interdites en production.")
     await ensure_demo_account()
-    target = settings.MEDIA_ROOT / "prompts" / "demo"
-    (target / "images").mkdir(parents=True, exist_ok=True)
-    (target / "bip.wav").write_bytes(beep_wav())
-    for theme, *_ in IMAGE_PROMPTS:
-        shutil.copyfile(IMAGES_DIR / f"{theme}.jpg", target / "images" / f"{theme}.jpg")
-    audio_url = f"{settings.MEDIA_URL}/prompts/demo/bip.wav"
-    wanted = [
-        (
-            PromptKind.DESCRIBE_IMAGE,
-            theme,
-            text,
-            f"{settings.MEDIA_URL}/prompts/demo/images/{theme}.jpg",
-            word,
-            sentence,
-        )
-        for theme, text, word, sentence in IMAGE_PROMPTS
-    ]
-    wanted.append((*TEXT_PROMPT, None, None, None))
-    async with session_scope() as session:
-        for language in await LanguageRepository(session).list_ordered(active_only=True):
-            existing = {
-                prompt.theme: prompt
-                for prompt in (
-                    await session.execute(select(Prompt).where(Prompt.language_code == language.code))
-                ).scalars()
-            }
-            await session.execute(
-                update(Prompt)
-                .where(
-                    Prompt.language_code == language.code,
-                    Prompt.theme.in_(RETIRED_THEMES),
-                    Prompt.status == ContentStatus.PUBLISHED,
-                )
-                .values(status=ContentStatus.UNPUBLISHED)
-            )
-            created = updated = 0
-            for kind, theme, text_fr, image_url, word_fr, sentence_fr in wanted:
-                if theme in existing:
-                    prompt = existing[theme]
-                    if (prompt.word_fr, prompt.sentence_fr) != (word_fr, sentence_fr):
-                        prompt.word_fr, prompt.sentence_fr = word_fr, sentence_fr
-                        updated += 1
-                    continue
-                session.add(
-                    Prompt(
-                        language_code=language.code,
-                        kind=kind,
-                        theme=theme,
-                        text_fr=f"[démo] {text_fr}",
-                        audio_url=audio_url,
-                        image_url=image_url,
-                        word_fr=word_fr,
-                        sentence_fr=sentence_fr,
-                        status=ContentStatus.PUBLISHED,
-                    )
-                )
-                created += 1
-            print(f"{language.name} : {created} consigne(s) de démonstration créée(s), {updated} mise(s) à jour")
+    await ensure_demo_missions(refresh_existing=True)
     await seed_demo_voices()
     await dispose_engine()
 

@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     # Demo back-office account created by scripts/seed_demo.py (fake credentials; empty = no account)
     DEMO_ADMIN_EMAIL: str = ""
     DEMO_ADMIN_PASSWORD: str = ""
+    # Demo missions (published prompts with images and a beep) created at startup by scripts/init_db.py
+    DEMO_MISSIONS: bool = False
 
     # --- Sécurité ----------------------------------------------------------
     SECRET_KEY: str = _DEV_SECRET
