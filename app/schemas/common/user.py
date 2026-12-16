@@ -59,6 +59,7 @@ class UserOut(ORMModel):
     role: str = Field(validation_alias="role_name")
     is_active: bool
     last_login_at: datetime | None = None
+    invitation_pending: bool = Field(description="Vrai tant que la personne n'a pas choisi son mot de passe.")
 
 
 class MeOut(UserOut):
@@ -73,6 +74,25 @@ class UserCreate(InputModel):
     email: EmailStr
     full_name: str = Field(min_length=2, max_length=150)
     role: str = Field(max_length=60)
+
+
+class UserInvitedOut(UserOut):
+    """Compte créé ou réinvité, avec le résultat de l'envoi de l'email d'invitation."""
+
+    invitation_email_sent: bool = Field(description="Faux si l'email n'a pas pu partir : renvoyez l'invitation.")
+
+
+class InvitationInfo(ORMModel):
+    """Personne à qui l'invitation est destinée (affichée sur la page de choix du mot de passe)."""
+
+    email: str
+    full_name: str
+
+
+class InvitationAccept(InputModel):
+    """Choix du mot de passe à partir du lien reçu par email."""
+
+    token: str = Field(min_length=1, max_length=200)
     password: str = Field(max_length=128)
 
     @field_validator("password")
