@@ -1,4 +1,4 @@
-# Ce fichier sert à lancer l'intégration continue : lint, format, tests (SQLite puis PostgreSQL), image Docker.
+# Ce fichier sert à lancer l'intégration continue (lint, format, tests SQLite puis PostgreSQL, image Docker) puis le déploiement sur Dokploy.
 name: CI
 
 on:
@@ -55,3 +55,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -f docker/Dockerfile.api -t kumakaan-api:ci .
+
+  deploy:
+    # Déploiement automatique : seulement sur un push dans main, après le succès de tous les contrôles
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [postgres, image]
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Déployer sur Dokploy
+        env:
+          DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+          DOKPLOY_APPLICATION_ID: ${{ secrets.DOKPLOY_APPLICATION_ID }}
+        run: |
+          if [ -z "$DOKPLOY_URL" ] || [ -z "$DOKPLOY_API_KEY" ] || [ -z "$DOKPLOY_APPLICATION_ID" ]; then
+            echo "::error::Secrets DOKPLOY_URL, DOKPLOY_API_KEY et DOKPLOY_APPLICATION_ID requis (voir docs/deploiement-dokploy.md, section CI/CD)."
+            exit 1
+          fi
+          curl --fail-with-body -sS -X POST "${DOKPLOY_URL%/}/api/application.deploy" \
+            -H "x-api-key: $DOKPLOY_API_KEY" \
+            -H "Content-Type: application/json" \
+            -d "{\"applicationId\":\"$DOKPLOY_APPLICATION_ID\"}"
+          echo "Déploiement demandé à Dokploy pour le commit $GITHUB_SHA."
