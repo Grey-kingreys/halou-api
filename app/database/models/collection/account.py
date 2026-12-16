@@ -48,14 +48,22 @@ class VerificationCode(Base):
 
 
 class PointEntry(Base):
-    """Ligne de points gagnée quand un enregistrement est validé (une par personne, par voix et par origine)."""
+    """Ligne de points gagnée quand un enregistrement est validé (une par personne, par voix et par origine).
+
+    A line linked to an exchange request instead of a voice debits the points spent (negative) or gives them back
+    when the request is refused: one line of each kind at most per request.
+    """
 
     __tablename__ = "point_entries"
-    __table_args__ = (UniqueConstraint("recording_id", "contributor_id", "kind", name="one_credit_per_source"),)
+    __table_args__ = (
+        UniqueConstraint("recording_id", "contributor_id", "kind", name="one_credit_per_source"),
+        UniqueConstraint("redemption_id", "kind", name="one_entry_per_redemption"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     contributor_id: Mapped[str] = mapped_column(ForeignKey("contributors.id", ondelete="CASCADE"), index=True)
-    recording_id: Mapped[str] = mapped_column(ForeignKey("recordings.id", ondelete="CASCADE"), index=True)
+    recording_id: Mapped[str | None] = mapped_column(ForeignKey("recordings.id", ondelete="CASCADE"), index=True)
+    redemption_id: Mapped[str | None] = mapped_column(ForeignKey("redemptions.id", ondelete="CASCADE"), index=True)
     kind: Mapped[str] = mapped_column(String(16))
     points: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

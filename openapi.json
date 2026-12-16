@@ -2067,6 +2067,194 @@
         ]
       }
     },
+    "/api/v1/rewards": {
+      "get": {
+        "tags": [
+          "Application : Récompenses"
+        ],
+        "summary": "List Rewards",
+        "description": "Offers that points can be exchanged for, in display order (`inStock: false` once the stock is used up).",
+        "operationId": "list_rewards_api_v1_rewards_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RewardOfferOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Rewards Api V1 Rewards Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/redemptions": {
+      "post": {
+        "tags": [
+          "Application : Récompenses"
+        ],
+        "summary": "Request Redemption",
+        "description": "Exchange confirmed points for an offer. The points are debited at once and given back if the request is refused.\n\nReserved to Challenger accounts (403 `compte_requis`). Refused with 409 `points_insuffisants` when the balance is\ntoo low, 409 `offre_indisponible` when the offer is turned off or out of stock. Sending the same `id` again is\nsafe: 200 `deja_recu`, nothing is debited twice.",
+        "operationId": "request_redemption_api_v1_redemptions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedemptionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedemptionReceipt"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Déjà reçue (renvoi) : rien n'est débité.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedemptionReceipt"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action incompatible avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
     "/api/v1/admin/dashboard": {
       "get": {
         "tags": [
@@ -5562,6 +5750,616 @@
         ]
       }
     },
+    "/api/v1/admin/rewards/offers": {
+      "get": {
+        "tags": [
+          "Administration : Récompenses"
+        ],
+        "summary": "List Offers",
+        "description": "Every offer, active or not, in display order.",
+        "operationId": "list_offers_api_v1_admin_rewards_offers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RewardOfferAdminOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Offers Api V1 Admin Rewards Offers Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Administration : Récompenses"
+        ],
+        "summary": "Create Offer",
+        "description": "Add an offer, inactive by default (`isActive: true` shows it at once). Recorded in the audit log.",
+        "operationId": "create_offer_api_v1_admin_rewards_offers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewardOfferCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewardOfferAdminOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/rewards/offers/{offer_id}": {
+      "patch": {
+        "tags": [
+          "Administration : Récompenses"
+        ],
+        "summary": "Update Offer",
+        "description": "Change an offer; `isActive: false` hides it without touching past requests. Recorded in the audit log.",
+        "operationId": "update_offer_api_v1_admin_rewards_offers__offer_id__patch",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "offer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Offer Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewardOfferUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewardOfferAdminOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Administration : Récompenses"
+        ],
+        "summary": "Delete Offer",
+        "description": "Delete an offer never requested; 409 once it has requests (turn it off instead). Recorded in the audit log.",
+        "operationId": "delete_offer_api_v1_admin_rewards_offers__offer_id__delete",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "offer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Offer Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action incompatible avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rewards/redemptions": {
+      "get": {
+        "tags": [
+          "Administration : Récompenses"
+        ],
+        "summary": "List Redemptions",
+        "description": "Exchange requests: the oldest pending first; served or refused ones, the latest first.",
+        "operationId": "list_redemptions_api_v1_admin_rewards_redemptions_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RedemptionStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 12,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_RedemptionAdminOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rewards/redemptions/{redemption_id}/decision": {
+      "post": {
+        "tags": [
+          "Administration : Récompenses"
+        ],
+        "summary": "Decide Redemption",
+        "description": "Mark a pending request as served, or refuse it: refusing gives the points back. Recorded in the audit log.\n\nIn the demo nothing is actually sent to the contributor.",
+        "operationId": "decide_redemption_api_v1_admin_rewards_redemptions__redemption_id__decision_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "redemption_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Redemption Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedemptionDecisionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedemptionAdminOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action incompatible avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/users": {
       "get": {
         "tags": [
@@ -8918,6 +9716,16 @@
         "title": "Message",
         "description": "Réponse textuelle simple (confirmation affichable telle quelle)."
       },
+      "MobileOperator": {
+        "type": "string",
+        "enum": [
+          "orange",
+          "mtn",
+          "cellcom"
+        ],
+        "title": "MobileOperator",
+        "description": "Mobile operators of Guinea that can serve a reward."
+      },
       "Option": {
         "properties": {
           "code": {
@@ -9157,6 +9965,38 @@
           "total"
         ],
         "title": "Page[RecordingAdminOut]"
+      },
+      "Page_RedemptionAdminOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RedemptionAdminOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Nombre total d'éléments, toutes pages confondues."
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset",
+            "default": 0
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit",
+            "default": 12
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "Page[RedemptionAdminOut]"
       },
       "Page_UserOut_": {
         "properties": {
@@ -10070,6 +10910,253 @@
         "title": "RecordingStatus",
         "description": "Cycle de vie d'un enregistrement."
       },
+      "RedemptionAdminOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "offerId": {
+            "type": "string",
+            "title": "Offerid"
+          },
+          "offerTitle": {
+            "type": "string",
+            "title": "Offertitle"
+          },
+          "displayValue": {
+            "type": "string",
+            "title": "Displayvalue"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points",
+            "description": "Points débités."
+          },
+          "status": {
+            "$ref": "#/components/schemas/RedemptionStatus"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "decidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedat"
+          },
+          "contributorId": {
+            "type": "string",
+            "title": "Contributorid"
+          },
+          "phoneMasked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phonemasked",
+            "description": "Numéro du compte, masqué."
+          },
+          "decisionNote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decisionnote"
+          },
+          "decidedByName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedbyname"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "offerId",
+          "offerTitle",
+          "displayValue",
+          "points",
+          "status",
+          "createdAt",
+          "decidedAt",
+          "contributorId",
+          "phoneMasked",
+          "decisionNote",
+          "decidedByName"
+        ],
+        "title": "RedemptionAdminOut",
+        "description": "An exchange request, as the back office sees it."
+      },
+      "RedemptionDecisionIn": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "servie",
+              "refusee"
+            ],
+            "title": "Status"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "RedemptionDecisionIn",
+        "description": "Serve a pending request, or refuse it (the points are given back)."
+      },
+      "RedemptionIn": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "UUID créé par le téléphone (clé d'idempotence) : un renvoi ne débite pas deux fois."
+          },
+          "offerId": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Offerid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "offerId"
+        ],
+        "title": "RedemptionIn",
+        "description": "Exchange request sent by the phone."
+      },
+      "RedemptionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "offerId": {
+            "type": "string",
+            "title": "Offerid"
+          },
+          "offerTitle": {
+            "type": "string",
+            "title": "Offertitle"
+          },
+          "displayValue": {
+            "type": "string",
+            "title": "Displayvalue"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points",
+            "description": "Points débités."
+          },
+          "status": {
+            "$ref": "#/components/schemas/RedemptionStatus"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "decidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "offerId",
+          "offerTitle",
+          "displayValue",
+          "points",
+          "status",
+          "createdAt",
+          "decidedAt"
+        ],
+        "title": "RedemptionOut",
+        "description": "An exchange request, as the contributor sees it."
+      },
+      "RedemptionReceipt": {
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/SyncResult",
+            "description": "accepte : demande créée ; deja_recu : renvoi, rien n'est débité."
+          },
+          "redemption": {
+            "$ref": "#/components/schemas/RedemptionOut"
+          },
+          "confirmedPoints": {
+            "type": "integer",
+            "title": "Confirmedpoints",
+            "description": "Points confirmés restants, après l'échange."
+          }
+        },
+        "type": "object",
+        "required": [
+          "result",
+          "redemption",
+          "confirmedPoints"
+        ],
+        "title": "RedemptionReceipt",
+        "description": "Answer to an exchange request, with the points left."
+      },
+      "RedemptionStatus": {
+        "type": "string",
+        "enum": [
+          "en_attente",
+          "servie",
+          "refusee"
+        ],
+        "title": "RedemptionStatus",
+        "description": "State of a point exchange request."
+      },
       "RefreshRequest": {
         "properties": {
           "refreshToken": {
@@ -10130,6 +11217,332 @@
         ],
         "title": "RejectionReason",
         "description": "Raison d'un « non », choisie par icône."
+      },
+      "RewardKind": {
+        "type": "string",
+        "enum": [
+          "credit",
+          "data",
+          "autre"
+        ],
+        "title": "RewardKind",
+        "description": "What a reward offer gives."
+      },
+      "RewardOfferAdminOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RewardKind"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MobileOperator"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "costPoints": {
+            "type": "integer",
+            "title": "Costpoints"
+          },
+          "displayValue": {
+            "type": "string",
+            "title": "Displayvalue"
+          },
+          "stock": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock",
+            "description": "Échanges encore possibles ; null : illimité."
+          },
+          "isActive": {
+            "type": "boolean",
+            "title": "Isactive"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "title": "Sortorder"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updatedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "operator",
+          "costPoints",
+          "displayValue",
+          "stock",
+          "isActive",
+          "sortOrder",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "RewardOfferAdminOut",
+        "description": "Offer as managed in the back office."
+      },
+      "RewardOfferCreate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 3,
+            "title": "Title",
+            "examples": [
+              "Crédit Orange 5 000 GNF"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RewardKind"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MobileOperator"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "costPoints": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Costpoints",
+            "description": "Points débités pour un échange."
+          },
+          "displayValue": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Displayvalue",
+            "description": "Ce que reçoit le contributeur."
+          },
+          "stock": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock",
+            "description": "Échanges encore possibles ; vide : illimité."
+          },
+          "isActive": {
+            "type": "boolean",
+            "title": "Isactive",
+            "default": false
+          },
+          "sortOrder": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sortorder",
+            "description": "Par défaut, après les autres offres."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "kind",
+          "costPoints",
+          "displayValue"
+        ],
+        "title": "RewardOfferCreate",
+        "description": "New reward offer, inactive by default."
+      },
+      "RewardOfferOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RewardKind"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MobileOperator"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "costPoints": {
+            "type": "integer",
+            "title": "Costpoints"
+          },
+          "displayValue": {
+            "type": "string",
+            "title": "Displayvalue"
+          },
+          "inStock": {
+            "type": "boolean",
+            "title": "Instock",
+            "description": "Faux quand le stock est épuisé."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "operator",
+          "costPoints",
+          "displayValue",
+          "inStock"
+        ],
+        "title": "RewardOfferOut",
+        "description": "Offer as shown to contributors."
+      },
+      "RewardOfferUpdate": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RewardKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MobileOperator"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "costPoints": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Costpoints"
+          },
+          "displayValue": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Displayvalue"
+          },
+          "stock": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock"
+          },
+          "isActive": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isactive"
+          },
+          "sortOrder": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sortorder"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RewardOfferUpdate",
+        "description": "Partial change of an offer; `isActive` shows or hides it, `stock: null` makes it unlimited."
       },
       "RoleCreate": {
         "properties": {

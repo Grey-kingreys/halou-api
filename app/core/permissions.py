@@ -30,6 +30,7 @@ class Permission(StrEnum):
     DATASET_EXPORT = "dataset:export"
     MODERATION_READ = "moderation:read"  # flagged voices, suspicious accounts, cross validators
     MODERATION_WRITE = "moderation:write"  # flag a voice, keep it or remove it
+    REWARDS_MANAGE = "rewards:manage"  # reward offers and point exchange requests
     USERS_MANAGE = "users:manage"
     AUDIT_READ = "audit:read"
 
@@ -45,6 +46,7 @@ class PermissionInfo:
 
 
 CONTENT, VOICES, ADMIN, GENERAL = "Langues et consignes", "Voix collectées", "Administration", "Général"
+REWARDS = "Points et récompenses"
 
 PERMISSION_CATALOG: dict[Permission, PermissionInfo] = {
     Permission.DASHBOARD_READ: PermissionInfo(GENERAL, "Voir le tableau de bord", "Statistiques de collecte."),
@@ -67,6 +69,9 @@ PERMISSION_CATALOG: dict[Permission, PermissionInfo] = {
     ),
     Permission.MODERATION_WRITE: PermissionInfo(
         VOICES, "Modérer les voix", "Signaler une voix, la garder ou la retirer.", True
+    ),
+    Permission.REWARDS_MANAGE: PermissionInfo(
+        REWARDS, "Gérer les récompenses", "Offres d'échange de points, demandes à servir ou refuser.", True
     ),
     Permission.USERS_MANAGE: PermissionInfo(
         ADMIN, "Gérer les comptes et les rôles", "Réservée au Super-administrateur.", True

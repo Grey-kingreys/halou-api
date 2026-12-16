@@ -58,6 +58,20 @@ class ConflictError(KumakaanError):
     message = "La ressource est en conflit avec l'état actuel."
 
 
+class InsufficientPointsError(ConflictError):
+    """Not enough confirmed points for the requested exchange (HTTP 409)."""
+
+    code = "points_insuffisants"
+    message = "Vous n'avez pas assez de points pour cet échange."
+
+
+class OfferUnavailableError(ConflictError):
+    """Reward offer turned off or out of stock (HTTP 409)."""
+
+    code = "offre_indisponible"
+    message = "Cette offre n'est plus disponible. Choisissez-en une autre."
+
+
 class AuthenticationError(KumakaanError):
     """Authentification absente, invalide ou expirée (HTTP 401)."""
 
