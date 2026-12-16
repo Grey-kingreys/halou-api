@@ -28,8 +28,8 @@ class Permission(StrEnum):
     RECORDINGS_REVIEW = "recordings:review"  # valider, rejeter, transcrire
     CONTRIBUTORS_READ = "contributors:read"
     DATASET_EXPORT = "dataset:export"
-    MODERATION_READ = "moderation:read"  # voix signalées, comptes suspects, validateurs croisés
-    MODERATION_WRITE = "moderation:write"  # signaler une voix, la garder ou la retirer
+    MODERATION_READ = "moderation:read"  # flagged voices, suspicious accounts, cross validators
+    MODERATION_WRITE = "moderation:write"  # flag a voice, keep it or remove it
     USERS_MANAGE = "users:manage"
     AUDIT_READ = "audit:read"
 

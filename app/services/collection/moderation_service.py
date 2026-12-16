@@ -1,8 +1,7 @@
-"""Ce fichier sert à repérer ce qui demande l'œil d'un modérateur : voix signalées, comptes suspects, validateurs croisés.
+"""Spot what needs a moderator's eye: flagged voices, suspicious accounts, cross validators.
 
-Les comptes suspects et les validateurs croisés sont calculés à chaque lecture, sans table : les seuils sont les
-constantes ci-dessous. Retirer une voix réutilise le retrait du consentement : audio supprimé, statut « retire »,
-jamais exportée.
+Suspicious accounts and cross validators are computed on each read, without a table: the thresholds are the
+constants below. Removing a voice reuses the consent withdrawal: audio deleted, status "retire", never exported.
 """
 
 from collections.abc import Sequence
@@ -32,24 +31,24 @@ from app.services.common.audit_service import AuditService
 MODULE = "Modération"
 
 # Suspicious accounts
-DAILY_RECORDINGS_LIMIT = 50  # voix enregistrées en un seul jour au-delà desquelles le volume est anormal
-REJECTION_MIN_RECORDINGS = 10  # le taux de rejet n'est jugé qu'à partir de ce nombre de voix
-REJECTION_RATE_LIMIT = 0.5  # part de voix rejetées à partir de laquelle le compte est suspect
-SAME_DURATION_TOLERANCE_MS = 150  # deux durées à moins de 150 ms l'une de l'autre sont « quasi identiques »
-SAME_DURATION_STREAK = 5  # nombre de voix d'affilée de durée quasi identique qui rend le compte suspect
+DAILY_RECORDINGS_LIMIT = 50  # voices recorded in a single day above which the volume is abnormal
+REJECTION_MIN_RECORDINGS = 10  # the rejection rate is only judged from this number of voices
+REJECTION_RATE_LIMIT = 0.5  # share of rejected voices from which the account is suspicious
+SAME_DURATION_TOLERANCE_MS = 150  # two lengths within 150 ms of each other are "nearly identical"
+SAME_DURATION_STREAK = 5  # number of consecutive nearly identical voices that makes the account suspicious
 
 # Cross validators
-CROSS_MIN_VOTES = 5  # « oui » minimum dans chaque sens
-CROSS_MIN_SHARE = 0.5  # part minimale des avis de chacun donnés aux voix de l'autre
+CROSS_MIN_VOTES = 5  # minimum "yes" votes in each direction
+CROSS_MIN_SHARE = 0.5  # minimum share of each one's votes given to the other's voices
 
 
 def is_split(recording: Recording) -> bool:
-    """Avis partagés : voix encore en attente avec au moins un « oui » et un « non »."""
+    """Split votes: a voice still pending with at least one "yes" and one "no"."""
     return recording.status == RecordingStatus.PENDING and recording.votes_yes > 0 and recording.votes_no > 0
 
 
 def longest_same_duration_streak(durations: Sequence[int]) -> int:
-    """Plus longue série de durées consécutives à moins de `SAME_DURATION_TOLERANCE_MS` de la première de la série."""
+    """Longest run of consecutive lengths within `SAME_DURATION_TOLERANCE_MS` of the first one of the run."""
     best = run = 0
     start = None
     for duration in durations:
@@ -62,15 +61,15 @@ def longest_same_duration_streak(durations: Sequence[int]) -> int:
 
 
 class ModerationService:
-    """Règles de la modération."""
+    """Moderation rules."""
 
     def __init__(self, session: AsyncSession) -> None:
-        """Initialise le service avec la session de la requête."""
+        """Set up the service with the request session."""
         self.session = session
         self.flags = RecordingFlagRepository(session)
         self.recordings = RecordingRepository(session)
 
-    # ------------------------------------------------------------------ voix signalées
+    # ------------------------------------------------------------------ flagged voices
     async def flagged_page(
         self,
         *,
@@ -80,7 +79,7 @@ class ModerationService:
         offset: int,
         limit: int,
     ) -> dict:
-        """Page de voix signalées, chacune avec ses raisons et ses signalements."""
+        """Page of flagged voices, each with its reasons and its flags."""
         stmt = self.flags.flagged_query(status=status, reason=reason, language_code=language_code)
         recordings, total = await self.flags.paginate(stmt, offset=offset, limit=limit)
         items = await self._describe(list(recordings), status)
@@ -105,11 +104,11 @@ class ModerationService:
         return items
 
     async def flag(self, recording_id: str, reason: str, user: AuthenticatedUser) -> RecordingFlag:
-        """Signale une voix à la main.
+        """Flag a voice by hand.
 
         Raises:
-            NotFoundError: voix inconnue.
-            ConflictError: voix retirée, ou déjà signalée et pas encore traitée.
+            NotFoundError: unknown voice.
+            ConflictError: voice withdrawn, or already flagged and not yet resolved.
         """
         recording = await self.recordings.get_or_404(recording_id)
         if recording.status == RecordingStatus.WITHDRAWN:
@@ -137,11 +136,11 @@ class ModerationService:
         return flag
 
     async def resolve(self, recording_id: str, payload: FlagResolutionIn, user: AuthenticatedUser) -> dict:
-        """Garde ou retire une voix signalée ; ferme tous ses signalements ouverts.
+        """Keep or remove a flagged voice and close all its open flags.
 
         Raises:
-            NotFoundError: voix inconnue.
-            ConflictError: la voix n'est pas signalée, ou déjà retirée.
+            NotFoundError: unknown voice.
+            ConflictError: the voice is not flagged, or already withdrawn.
         """
         recording = await self.recordings.get_or_404(recording_id)
         if recording.status == RecordingStatus.WITHDRAWN:
@@ -184,9 +183,9 @@ class ModerationService:
         )
         return (await self._describe([recording], FlagStatus.RESOLVED))[0]
 
-    # ------------------------------------------------------------------ comptes suspects
+    # ------------------------------------------------------------------ suspicious accounts
     async def suspicious_contributors(self) -> list[dict]:
-        """Contributeurs au volume anormal, au taux de rejet élevé ou aux durées identiques en série."""
+        """Contributors with an abnormal volume, a high rejection rate or a run of identical lengths."""
         totals = await self.flags.contributor_totals()
         per_day = await self.flags.max_recordings_per_day()
         candidates = [cid for cid, _, count, _ in totals if count >= SAME_DURATION_STREAK]
@@ -225,9 +224,9 @@ class ModerationService:
         rows.sort(key=lambda row: (severity.index(row["reason"]), -len(row["reasons"]), -row["recordings"]))
         return rows
 
-    # ------------------------------------------------------------------ validateurs croisés
+    # ------------------------------------------------------------------ cross validators
     async def validator_pairs(self) -> list[dict]:
-        """Paires de contributeurs qui donnent surtout leurs « oui » aux voix l'un de l'autre."""
+        """Pairs of contributors who mostly give their "yes" votes to each other's voices."""
         yes = {(listener, author): n for listener, author, n in await self.flags.yes_votes_by_pair(CROSS_MIN_VOTES)}
         pairs = sorted({tuple(sorted(key)) for key in yes if key[0] != key[1] and (key[1], key[0]) in yes})
         people = sorted({cid for pair in pairs for cid in pair})

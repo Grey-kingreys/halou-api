@@ -1,4 +1,4 @@
-"""Ce fichier sert à lire les voix signalées et les chiffres qui révèlent les comptes et les écoutes suspects."""
+"""Read flagged voices and the figures that reveal suspicious accounts and listening."""
 
 from collections.abc import Sequence
 
@@ -15,11 +15,11 @@ def _flag_exists(*conditions: object) -> object:
 
 
 SPLIT_VOTES = and_(Recording.status == RecordingStatus.PENDING, Recording.votes_yes > 0, Recording.votes_no > 0)
-"""Avis partagés : voix encore en attente avec au moins un « oui » et un « non »."""
+"""Split votes: a voice still pending with at least one "yes" and one "no"."""
 
 
 class RecordingFlagRepository(BaseRepository[RecordingFlag]):
-    """Accès aux signalements et aux statistiques de la modération."""
+    """Access to flags and moderation statistics."""
 
     model = RecordingFlag
     label = "Signalement"
@@ -27,9 +27,9 @@ class RecordingFlagRepository(BaseRepository[RecordingFlag]):
     def flagged_query(
         self, *, status: FlagStatus, reason: FlagReason | None = None, language_code: str | None = None
     ) -> Select:
-        """Voix signalées encore à traiter (`ouvert`) ou déjà traitées (`traite`).
+        """Flagged voices still to resolve (`ouvert`) or already resolved (`traite`).
 
-        Les voix signalées à la main d'abord, puis les plus récentes.
+        Voices flagged by hand first, then the most recent ones.
         """
         open_flag = _flag_exists(RecordingFlag.status == FlagStatus.OPEN)
         resolved_flag = _flag_exists(RecordingFlag.status == FlagStatus.RESOLVED)
@@ -54,7 +54,7 @@ class RecordingFlagRepository(BaseRepository[RecordingFlag]):
         return stmt.order_by(case((open_flag, 0), else_=1), Recording.received_at.desc())
 
     async def for_recordings(self, recording_ids: list[str]) -> Sequence[RecordingFlag]:
-        """Signalements de ces voix, les plus anciens d'abord."""
+        """Flags of these voices, oldest first."""
         if not recording_ids:
             return []
         stmt = (
@@ -65,20 +65,20 @@ class RecordingFlagRepository(BaseRepository[RecordingFlag]):
         return (await self.session.execute(stmt)).scalars().all()
 
     async def open_for(self, recording_id: str) -> Sequence[RecordingFlag]:
-        """Signalements encore ouverts d'une voix."""
+        """Flags of a voice that are still open."""
         stmt = select(RecordingFlag).where(
             RecordingFlag.recording_id == recording_id, RecordingFlag.status == FlagStatus.OPEN
         )
         return (await self.session.execute(stmt)).scalars().all()
 
     async def has_resolved(self, recording_id: str) -> bool:
-        """Indique si une décision a déjà été prise sur cette voix."""
+        """Tell whether a decision was already made on this voice."""
         stmt = select(_flag_exists(RecordingFlag.status == FlagStatus.RESOLVED)).where(Recording.id == recording_id)
         return bool((await self.session.execute(stmt)).scalar())
 
-    # ------------------------------------------------------------------ comptes suspects
+    # ------------------------------------------------------------------ suspicious accounts
     async def contributor_totals(self) -> list[tuple[str, str, int, int]]:
-        """(contributeur, langue, voix, voix rejetées) de chaque contributeur, sans les voix retirées."""
+        """(contributor, language, voices, rejected voices) for each contributor, withdrawn voices excluded."""
         rejected = func.sum(case((Recording.status == RecordingStatus.REJECTED, 1), else_=0))
         stmt = (
             select(Recording.contributor_id, Contributor.language_code, func.count(), rejected)
@@ -89,7 +89,7 @@ class RecordingFlagRepository(BaseRepository[RecordingFlag]):
         return [(cid, lang, int(n), int(r or 0)) for cid, lang, n, r in (await self.session.execute(stmt)).all()]
 
     async def max_recordings_per_day(self) -> dict[str, int]:
-        """Plus grand nombre de voix enregistrées en un jour, par contributeur (voix retirées exclues)."""
+        """Highest number of voices recorded in one day, per contributor (withdrawn voices excluded)."""
         per_day = (
             select(Recording.contributor_id.label("cid"), func.count().label("n"))
             .where(Recording.status != RecordingStatus.WITHDRAWN)
@@ -100,7 +100,7 @@ class RecordingFlagRepository(BaseRepository[RecordingFlag]):
         return {cid: int(n) for cid, n in (await self.session.execute(stmt)).all()}
 
     async def durations_in_order(self, contributor_ids: list[str]) -> list[tuple[str, int]]:
-        """(contributeur, durée en ms) des voix de ces contributeurs, dans l'ordre où elles ont été enregistrées."""
+        """(contributor, length in ms) of these contributors' voices, in the order they were recorded."""
         if not contributor_ids:
             return []
         stmt = (
@@ -110,9 +110,9 @@ class RecordingFlagRepository(BaseRepository[RecordingFlag]):
         )
         return [(cid, int(ms)) for cid, ms in (await self.session.execute(stmt)).all()]
 
-    # ------------------------------------------------------------------ validateurs croisés
+    # ------------------------------------------------------------------ cross validators
     async def yes_votes_by_pair(self, minimum: int) -> list[tuple[str, str, int]]:
-        """(auditeur, auteur, nombre de « oui ») pour chaque paire qui atteint `minimum`."""
+        """(listener, author, number of "yes" votes) for each pair that reaches `minimum`."""
         stmt = (
             select(Validation.contributor_id, Recording.contributor_id, func.count())
             .join(Recording, Recording.id == Validation.recording_id)
@@ -123,7 +123,7 @@ class RecordingFlagRepository(BaseRepository[RecordingFlag]):
         return [(listener, author, int(n)) for listener, author, n in (await self.session.execute(stmt)).all()]
 
     async def votes_by_listener(self, contributor_ids: list[str]) -> dict[str, int]:
-        """Nombre total d'avis donnés par chacun de ces contributeurs."""
+        """Total number of votes given by each of these contributors."""
         if not contributor_ids:
             return {}
         stmt = (
@@ -134,7 +134,7 @@ class RecordingFlagRepository(BaseRepository[RecordingFlag]):
         return {cid: int(n) for cid, n in (await self.session.execute(stmt)).all()}
 
     async def languages_of(self, contributor_ids: list[str]) -> dict[str, str]:
-        """Langue de chacun de ces contributeurs."""
+        """Language of each of these contributors."""
         if not contributor_ids:
             return {}
         stmt = select(Contributor.id, Contributor.language_code).where(Contributor.id.in_(contributor_ids))

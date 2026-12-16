@@ -1549,7 +1549,7 @@
           "Application : Collecte"
         ],
         "summary": "List Validation Tasks",
-        "description": "Voix d'autres personnes à écouter puis juger d'un geste (oui / non).",
+        "description": "Voix d'autres personnes à écouter puis juger d'un geste (oui / non). Réservé aux comptes Challenger.",
         "operationId": "list_validation_tasks_api_v1_validation_tasks_get",
         "security": [
           {
@@ -1640,6 +1640,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1650,7 +1660,7 @@
           "Application : Collecte"
         ],
         "summary": "Get Recording Audio",
-        "description": "Audio d'une voix : pour son auteur, ou pour une écoute de validation dans la même langue.",
+        "description": "Audio d'une voix : pour son auteur, ou pour un compte Challenger qui l'écoute dans la même langue.",
         "operationId": "get_recording_audio_api_v1_recordings__recording_id__audio_get",
         "security": [
           {
@@ -1799,6 +1809,16 @@
           },
           "401": {
             "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4463,7 +4483,7 @@
           "Administration : Modération"
         ],
         "summary": "List Flagged Recordings",
-        "description": "Voix signalées : celles signalées à la main d'abord, puis les plus récentes.\n\nUne voix est signalée quand ses avis sont partagés (voix encore en attente avec au moins un « oui » et un\n« non ») ou quand un administrateur l'a signalée. `status=traite` liste celles déjà gardées ou retirées.",
+        "description": "Flagged voices: those flagged by hand first, then the most recent ones.\n\nA voice is flagged when its votes are split (a voice still pending with at least one \"yes\" and one \"no\") or\nwhen an administrator flagged it. `status=traite` lists those already kept or removed.",
         "operationId": "list_flagged_recordings_api_v1_admin_moderation_recordings_get",
         "security": [
           {
@@ -4607,7 +4627,7 @@
           "Administration : Modération"
         ],
         "summary": "Flag Recording",
-        "description": "Signale une voix à la main, avec un motif. Tracé au journal.",
+        "description": "Flag a voice by hand, with a reason. Recorded in the audit log.",
         "operationId": "flag_recording_api_v1_admin_moderation_recordings__recording_id__flags_post",
         "security": [
           {
@@ -4725,7 +4745,7 @@
           "Administration : Modération"
         ],
         "summary": "Resolve Flagged Recording",
-        "description": "Garde ou retire une voix signalée et ferme ses signalements. Tracé au journal.\n\nRetirer a le même effet que le retrait par son auteur : l'audio est supprimé et la voix n'est plus jamais exportée.",
+        "description": "Keep or remove a flagged voice and close its flags. Recorded in the audit log.\n\nRemoving has the same effect as a withdrawal by its author: the audio is deleted and the voice is never exported.",
         "operationId": "resolve_flagged_recording_api_v1_admin_moderation_recordings__recording_id__resolution_post",
         "security": [
           {
@@ -4843,7 +4863,7 @@
           "Administration : Modération"
         ],
         "summary": "List Suspicious Contributors",
-        "description": "Comptes suspects : volume anormal en un jour, taux de rejet élevé ou voix de durée quasi identique en série.",
+        "description": "Suspicious accounts: abnormal volume in one day, high rejection rate or a run of nearly identical lengths.",
         "operationId": "list_suspicious_contributors_api_v1_admin_moderation_contributors_get",
         "responses": {
           "200": {
@@ -4924,7 +4944,7 @@
           "Administration : Modération"
         ],
         "summary": "List Validator Pairs",
-        "description": "Validateurs croisés : paires qui donnent surtout leurs « oui » aux voix l'une de l'autre.",
+        "description": "Cross validators: pairs who mostly give their \"yes\" votes to each other's voices.",
         "operationId": "list_validator_pairs_api_v1_admin_moderation_validator_pairs_get",
         "responses": {
           "200": {
@@ -7399,7 +7419,7 @@
           "retirer"
         ],
         "title": "FlagDecision",
-        "description": "Décision de modération sur une voix signalée."
+        "description": "Moderation decision on a flagged voice."
       },
       "FlagReason": {
         "type": "string",
@@ -7408,7 +7428,7 @@
           "signalement"
         ],
         "title": "FlagReason",
-        "description": "Pourquoi une voix est signalée."
+        "description": "Why a voice is flagged."
       },
       "FlagResolutionIn": {
         "properties": {
@@ -7434,7 +7454,7 @@
           "decision"
         ],
         "title": "FlagResolutionIn",
-        "description": "Décision sur une voix signalée : la garder, ou la retirer (audio supprimé, jamais exportée)."
+        "description": "Decision on a flagged voice: keep it, or remove it (audio deleted, never exported)."
       },
       "FlagStatus": {
         "type": "string",
@@ -7443,7 +7463,7 @@
           "traite"
         ],
         "title": "FlagStatus",
-        "description": "État d'une voix signalée."
+        "description": "State of a flagged voice."
       },
       "FlaggedRecordingOut": {
         "properties": {
@@ -7477,7 +7497,7 @@
           "flags"
         ],
         "title": "FlaggedRecordingOut",
-        "description": "Voix signalée, avec les raisons et l'historique de ses signalements."
+        "description": "Flagged voice, with its reasons and the history of its flags."
       },
       "Gender": {
         "type": "string",
@@ -8842,7 +8862,7 @@
           "reason"
         ],
         "title": "RecordingFlagIn",
-        "description": "Signalement manuel d'une voix par un administrateur."
+        "description": "Manual flag on a voice by an administrator."
       },
       "RecordingFlagOut": {
         "properties": {
@@ -8942,7 +8962,7 @@
           "resolvedAt"
         ],
         "title": "RecordingFlagOut",
-        "description": "Un signalement et, une fois traité, la décision prise."
+        "description": "A flag and, once resolved, the decision made."
       },
       "RecordingReceipt": {
         "properties": {
@@ -9310,7 +9330,7 @@
           "durees_identiques"
         ],
         "title": "SuspicionReason",
-        "description": "Raison pour laquelle un compte de contributeur paraît suspect, de la plus grave à la moins grave."
+        "description": "Why a contributor account looks suspicious, from the most to the least serious."
       },
       "SuspiciousContributorOut": {
         "properties": {
@@ -9370,7 +9390,7 @@
           "sameDurationStreak"
         ],
         "title": "SuspiciousContributorOut",
-        "description": "Contributeur dont l'activité paraît anormale, avec les chiffres qui le montrent."
+        "description": "Contributor whose activity looks abnormal, with the figures that show it."
       },
       "SyncBatchResult": {
         "properties": {
@@ -9863,7 +9883,7 @@
           "rate"
         ],
         "title": "ValidatorPairOut",
-        "description": "Deux contributeurs qui disent surtout « oui » aux voix l'un de l'autre."
+        "description": "Two contributors who mostly say \"yes\" to each other's voices."
       },
       "VerificationChannel": {
         "type": "string",

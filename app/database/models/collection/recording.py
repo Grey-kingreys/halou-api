@@ -59,11 +59,11 @@ class Validation(Base):
 
 
 class RecordingFlag(Base):
-    """Signalement d'une voix et décision de modération.
+    """Flag on a voice and moderation decision.
 
-    Un administrateur peut signaler une voix (source `signalement`, motif obligatoire). Une voix aux avis partagés
-    est signalée sans ligne ici ; quand elle est traitée, une ligne `avis_partages` déjà traitée garde la décision
-    pour qu'elle ne revienne pas dans la liste.
+    An administrator can flag a voice (source `signalement`, reason required). A voice with split votes is flagged
+    without a row here; once it is resolved, an already resolved `avis_partages` row keeps the decision so that the
+    voice does not come back in the list.
     """
 
     __tablename__ = "recording_flags"
@@ -71,7 +71,7 @@ class RecordingFlag(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     recording_id: Mapped[str] = mapped_column(ForeignKey("recordings.id", ondelete="CASCADE"), index=True)
     source: Mapped[str] = mapped_column(String(16), default=FlagReason.MANUAL)
-    reason: Mapped[str | None] = mapped_column(String(300))  # motif du signalement
+    reason: Mapped[str | None] = mapped_column(String(300))  # reason given for the flag
     status: Mapped[str] = mapped_column(String(16), default=FlagStatus.OPEN, index=True)
     created_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_by_name: Mapped[str | None] = mapped_column(String(150))

@@ -6,8 +6,8 @@ Crée, pour chaque langue active : trois consignes « décrire une image » (pho
 et une consigne texte d'appoint. Crée aussi un compte back-office de démo si DEMO_ADMIN_EMAIL et
 DEMO_ADMIN_PASSWORD sont renseignés dans .env (identifiants factices, jamais en dur).
 L'audio des consignes est un simple bip : à remplacer par de vraies voix enregistrées par des locuteurs natifs.
-Ajoute enfin des cas que la page Modération doit repérer : un compte suspect, une paire de validateurs croisés et
-deux voix signalées.
+Finally adds cases the Moderation page must spot: a suspicious account, a pair of cross validators and two
+flagged voices.
 """
 
 import asyncio
@@ -252,10 +252,10 @@ MODERATION_FLAG_REASONS = (
 
 
 async def seed_moderation_cases() -> None:
-    """Ajoute des cas que la modération doit repérer (idempotent).
+    """Add cases that moderation must spot (idempotent).
 
-    Un compte suspect (12 voix le même jour, de même durée, dont 8 rejetées), une paire de contributeurs qui ne
-    disent « oui » qu'aux voix l'un de l'autre, et deux voix signalées par un administrateur.
+    A suspicious account (12 voices on the same day, of the same length, 8 of them rejected), a pair of contributors
+    who only say "yes" to each other's voices, and two voices flagged by an administrator.
     """
     now = utcnow()
     created = 0

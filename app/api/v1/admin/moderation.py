@@ -1,4 +1,4 @@
-"""Ce fichier sert à modérer la collecte : voix signalées, comptes suspects et validateurs qui se valident entre eux."""
+"""Moderate the collection: flagged voices, suspicious accounts and validators who validate each other."""
 
 from typing import Annotated
 
@@ -35,10 +35,10 @@ async def list_flagged_recordings(
     reason: FlagReason | None = None,
     language_code: str | None = Query(None, alias="languageCode"),
 ) -> dict:
-    """Voix signalées : celles signalées à la main d'abord, puis les plus récentes.
+    """Flagged voices: those flagged by hand first, then the most recent ones.
 
-    Une voix est signalée quand ses avis sont partagés (voix encore en attente avec au moins un « oui » et un
-    « non ») ou quand un administrateur l'a signalée. `status=traite` liste celles déjà gardées ou retirées.
+    A voice is flagged when its votes are split (a voice still pending with at least one "yes" and one "no") or
+    when an administrator flagged it. `status=traite` lists those already kept or removed.
     """
     return await ModerationService(session).flagged_page(
         status=status, reason=reason, language_code=language_code, offset=page.offset, limit=page.limit
@@ -52,7 +52,7 @@ async def list_flagged_recordings(
     responses=error_responses(404, 409),
 )
 async def flag_recording(recording_id: str, payload: RecordingFlagIn, user: Moderator, session: DbSession) -> object:
-    """Signale une voix à la main, avec un motif. Tracé au journal."""
+    """Flag a voice by hand, with a reason. Recorded in the audit log."""
     return await ModerationService(session).flag(recording_id, payload.reason, user)
 
 
@@ -64,20 +64,20 @@ async def flag_recording(recording_id: str, payload: RecordingFlagIn, user: Mode
 async def resolve_flagged_recording(
     recording_id: str, payload: FlagResolutionIn, user: Moderator, session: DbSession
 ) -> dict:
-    """Garde ou retire une voix signalée et ferme ses signalements. Tracé au journal.
+    """Keep or remove a flagged voice and close its flags. Recorded in the audit log.
 
-    Retirer a le même effet que le retrait par son auteur : l'audio est supprimé et la voix n'est plus jamais exportée.
+    Removing has the same effect as a withdrawal by its author: the audio is deleted and the voice is never exported.
     """
     return await ModerationService(session).resolve(recording_id, payload, user)
 
 
 @router.get("/contributors", response_model=list[SuspiciousContributorOut])
 async def list_suspicious_contributors(_: Reader, session: DbSession) -> list[dict]:
-    """Comptes suspects : volume anormal en un jour, taux de rejet élevé ou voix de durée quasi identique en série."""
+    """Suspicious accounts: abnormal volume in one day, high rejection rate or a run of nearly identical lengths."""
     return await ModerationService(session).suspicious_contributors()
 
 
 @router.get("/validator-pairs", response_model=list[ValidatorPairOut])
 async def list_validator_pairs(_: Reader, session: DbSession) -> list[dict]:
-    """Validateurs croisés : paires qui donnent surtout leurs « oui » aux voix l'une de l'autre."""
+    """Cross validators: pairs who mostly give their "yes" votes to each other's voices."""
     return await ModerationService(session).validator_pairs()

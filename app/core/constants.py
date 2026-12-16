@@ -177,31 +177,31 @@ REJECTION_REASON_LABELS: dict[RejectionReason, str] = {
 
 
 # ---------------------------------------------------------------------------
-# Modération et fraude
+# Moderation and fraud
 # ---------------------------------------------------------------------------
 class FlagReason(StrEnum):
-    """Pourquoi une voix est signalée."""
+    """Why a voice is flagged."""
 
-    SPLIT_VOTES = "avis_partages"  # au moins un « non » et au moins un « oui »
-    MANUAL = "signalement"  # signalée par un administrateur
+    SPLIT_VOTES = "avis_partages"  # at least one "no" and at least one "yes"
+    MANUAL = "signalement"  # flagged by an administrator
 
 
 class FlagStatus(StrEnum):
-    """État d'une voix signalée."""
+    """State of a flagged voice."""
 
     OPEN = "ouvert"
     RESOLVED = "traite"
 
 
 class FlagDecision(StrEnum):
-    """Décision de modération sur une voix signalée."""
+    """Moderation decision on a flagged voice."""
 
     KEEP = "garder"
-    REMOVE = "retirer"  # même effet que le retrait par son auteur : audio supprimé, jamais exporté
+    REMOVE = "retirer"  # same effect as a withdrawal by its author: audio deleted, never exported
 
 
 class SuspicionReason(StrEnum):
-    """Raison pour laquelle un compte de contributeur paraît suspect, de la plus grave à la moins grave."""
+    """Why a contributor account looks suspicious, from the most to the least serious."""
 
     DAILY_VOLUME = "volume_journalier"
     REJECTION_RATE = "taux_de_rejet"

@@ -1,4 +1,4 @@
-"""Ce fichier sert à définir les schémas de la modération : voix signalées, comptes suspects, validateurs croisés."""
+"""Moderation schemas: flagged voices, suspicious accounts, cross validators."""
 
 from datetime import datetime
 
@@ -10,20 +10,20 @@ from app.schemas.common.base import InputModel, ORMModel
 
 
 class RecordingFlagIn(InputModel):
-    """Signalement manuel d'une voix par un administrateur."""
+    """Manual flag on a voice by an administrator."""
 
     reason: str = Field(min_length=3, max_length=300, description="Motif du signalement.")
 
 
 class FlagResolutionIn(InputModel):
-    """Décision sur une voix signalée : la garder, ou la retirer (audio supprimé, jamais exportée)."""
+    """Decision on a flagged voice: keep it, or remove it (audio deleted, never exported)."""
 
     decision: FlagDecision
     note: str | None = Field(default=None, max_length=500)
 
 
 class RecordingFlagOut(ORMModel):
-    """Un signalement et, une fois traité, la décision prise."""
+    """A flag and, once resolved, the decision made."""
 
     id: str
     source: FlagReason
@@ -38,7 +38,7 @@ class RecordingFlagOut(ORMModel):
 
 
 class FlaggedRecordingOut(ORMModel):
-    """Voix signalée, avec les raisons et l'historique de ses signalements."""
+    """Flagged voice, with its reasons and the history of its flags."""
 
     recording: RecordingAdminOut
     status: FlagStatus
@@ -49,7 +49,7 @@ class FlaggedRecordingOut(ORMModel):
 
 
 class SuspiciousContributorOut(ORMModel):
-    """Contributeur dont l'activité paraît anormale, avec les chiffres qui le montrent."""
+    """Contributor whose activity looks abnormal, with the figures that show it."""
 
     contributor_id: str
     language_code: str
@@ -63,7 +63,7 @@ class SuspiciousContributorOut(ORMModel):
 
 
 class ValidatorPairOut(ORMModel):
-    """Deux contributeurs qui disent surtout « oui » aux voix l'un de l'autre."""
+    """Two contributors who mostly say "yes" to each other's voices."""
 
     contributor_a: str
     contributor_b: str

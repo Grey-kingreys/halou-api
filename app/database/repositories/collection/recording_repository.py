@@ -49,7 +49,7 @@ class RecordingRepository(BaseRepository[Recording]):
         return await self._withdraw(Recording.contributor_id == contributor_id)
 
     async def withdraw_one(self, recording_id: str) -> list[str | None]:
-        """Marque « retiré » un enregistrement (décision de modération) et renvoie le fichier à supprimer."""
+        """Mark one recording as withdrawn (moderation decision) and return the file to delete."""
         return await self._withdraw(Recording.id == recording_id)
 
     async def _withdraw(self, condition: Any) -> list[str | None]:

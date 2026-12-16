@@ -1,4 +1,4 @@
-"""Tests de la modération (WEB-05) : voix signalées, comptes suspects, validateurs croisés, et les droits."""
+"""Moderation tests (WEB-05): flagged voices, suspicious accounts, cross validators, and permissions."""
 
 import uuid
 from datetime import UTC, datetime, timedelta
