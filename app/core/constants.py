@@ -176,6 +176,38 @@ REJECTION_REASON_LABELS: dict[RejectionReason, str] = {
 }
 
 
+# ---------------------------------------------------------------------------
+# Modération et fraude
+# ---------------------------------------------------------------------------
+class FlagReason(StrEnum):
+    """Pourquoi une voix est signalée."""
+
+    SPLIT_VOTES = "avis_partages"  # au moins un « non » et au moins un « oui »
+    MANUAL = "signalement"  # signalée par un administrateur
+
+
+class FlagStatus(StrEnum):
+    """État d'une voix signalée."""
+
+    OPEN = "ouvert"
+    RESOLVED = "traite"
+
+
+class FlagDecision(StrEnum):
+    """Décision de modération sur une voix signalée."""
+
+    KEEP = "garder"
+    REMOVE = "retirer"  # même effet que le retrait par son auteur : audio supprimé, jamais exporté
+
+
+class SuspicionReason(StrEnum):
+    """Raison pour laquelle un compte de contributeur paraît suspect, de la plus grave à la moins grave."""
+
+    DAILY_VOLUME = "volume_journalier"
+    REJECTION_RATE = "taux_de_rejet"
+    SAME_DURATION = "durees_identiques"
+
+
 class ContributorMode(StrEnum):
     """Parcours d'un contributeur : sans compte (simple) ou avec un compte rattaché à un téléphone ou un email."""
 

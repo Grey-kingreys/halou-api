@@ -28,6 +28,8 @@ class Permission(StrEnum):
     RECORDINGS_REVIEW = "recordings:review"  # valider, rejeter, transcrire
     CONTRIBUTORS_READ = "contributors:read"
     DATASET_EXPORT = "dataset:export"
+    MODERATION_READ = "moderation:read"  # voix signalées, comptes suspects, validateurs croisés
+    MODERATION_WRITE = "moderation:write"  # signaler une voix, la garder ou la retirer
     USERS_MANAGE = "users:manage"
     AUDIT_READ = "audit:read"
 
@@ -59,6 +61,12 @@ PERMISSION_CATALOG: dict[Permission, PermissionInfo] = {
     ),
     Permission.DATASET_EXPORT: PermissionInfo(
         VOICES, "Exporter le jeu de données", "Manifeste CSV, tracé au journal en Avertissement.", True
+    ),
+    Permission.MODERATION_READ: PermissionInfo(
+        VOICES, "Voir la modération", "Voix signalées, comptes suspects, validateurs croisés.", True
+    ),
+    Permission.MODERATION_WRITE: PermissionInfo(
+        VOICES, "Modérer les voix", "Signaler une voix, la garder ou la retirer.", True
     ),
     Permission.USERS_MANAGE: PermissionInfo(
         ADMIN, "Gérer les comptes et les rôles", "Réservée au Super-administrateur.", True

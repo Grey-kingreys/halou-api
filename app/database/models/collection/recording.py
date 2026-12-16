@@ -1,12 +1,12 @@
-"""Ce fichier sert à définir les enregistrements de voix et les écoutes de validation."""
+"""Ce fichier sert à définir les enregistrements de voix, les écoutes de validation et les signalements."""
 
 from datetime import datetime
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.constants import RecordingStatus
-from app.database.base import Base, TimestampMixin, utcnow
+from app.core.constants import FlagReason, FlagStatus, RecordingStatus
+from app.database.base import Base, TimestampMixin, new_id, utcnow
 
 
 class Recording(TimestampMixin, Base):
@@ -56,3 +56,28 @@ class Validation(Base):
     vote: Mapped[str] = mapped_column(String(8))
     reason: Mapped[str | None] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class RecordingFlag(Base):
+    """Signalement d'une voix et décision de modération.
+
+    Un administrateur peut signaler une voix (source `signalement`, motif obligatoire). Une voix aux avis partagés
+    est signalée sans ligne ici ; quand elle est traitée, une ligne `avis_partages` déjà traitée garde la décision
+    pour qu'elle ne revienne pas dans la liste.
+    """
+
+    __tablename__ = "recording_flags"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    recording_id: Mapped[str] = mapped_column(ForeignKey("recordings.id", ondelete="CASCADE"), index=True)
+    source: Mapped[str] = mapped_column(String(16), default=FlagReason.MANUAL)
+    reason: Mapped[str | None] = mapped_column(String(300))  # motif du signalement
+    status: Mapped[str] = mapped_column(String(16), default=FlagStatus.OPEN, index=True)
+    created_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_by_name: Mapped[str | None] = mapped_column(String(150))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    decision: Mapped[str | None] = mapped_column(String(16))
+    resolution_note: Mapped[str | None] = mapped_column(String(500))
+    resolved_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    resolved_by_name: Mapped[str | None] = mapped_column(String(150))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
