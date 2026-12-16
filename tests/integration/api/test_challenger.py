@@ -356,3 +356,13 @@ async def test_streak_counts_consecutive_days_and_survives_until_the_end_of_tomo
     streak = await points(client, device)
     assert streak["streakDays"] == 3 and streak["contributedToday"] is True
     assert streak["streakBonusPoints"] == 2  # 1 point par jour à partir du deuxième
+
+
+async def test_a_no_vote_is_never_shown_as_pending_points(client: AsyncClient, device: dict) -> None:
+    recording_id = await send_voice(client, device)
+    listener = await register_challenger(client)
+    batch = {"items": [{"id": str(uuid.uuid4()), "recordingId": recording_id, "vote": "non"}]}
+    response = await client.post("/api/v1/validations", headers=listener, json=batch)
+    assert response.json()["items"][0]["result"] == "accepte"
+    # A "non" voter never earns points for this voice: nothing is announced as pending.
+    assert (await points(client, listener))["pendingPoints"] == 0

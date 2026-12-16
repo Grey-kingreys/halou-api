@@ -4,7 +4,7 @@ from datetime import datetime
 
 from sqlalchemy import and_, delete, func, select
 
-from app.core.constants import PointKind, RecordingStatus, VerificationChannel
+from app.core.constants import PointKind, RecordingStatus, VerificationChannel, Vote
 from app.database.models.collection.account import Account, PointEntry, VerificationCode
 from app.database.models.collection.contributor import Contributor
 from app.database.models.collection.recording import Recording, Validation
@@ -146,7 +146,11 @@ class PointRepository(BaseRepository[PointEntry]):
         return int(ahead) + 1, int(mine)
 
     async def pending_points_inputs(self, contributor_ids: list[str]) -> tuple[int, int]:
-        """(own voices still pending, votes given on voices still pending) for these devices."""
+        """(own voices still pending, "oui" votes given on voices still pending) for these devices.
+
+        Only "oui" votes: a listener earns points only when the voice is validated and the vote agreed,
+        so a "non" vote never turns into points and must not be shown as pending.
+        """
         own = select(func.count()).where(
             Recording.contributor_id.in_(contributor_ids), Recording.status == RecordingStatus.PENDING
         )
@@ -154,7 +158,11 @@ class PointRepository(BaseRepository[PointEntry]):
             select(func.count())
             .select_from(Validation)
             .join(Recording, Recording.id == Validation.recording_id)
-            .where(Validation.contributor_id.in_(contributor_ids), Recording.status == RecordingStatus.PENDING)
+            .where(
+                Validation.contributor_id.in_(contributor_ids),
+                Validation.vote == Vote.YES,
+                Recording.status == RecordingStatus.PENDING,
+            )
         )
         return (
             int((await self.session.execute(own)).scalar_one()),
