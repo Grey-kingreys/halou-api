@@ -11,7 +11,7 @@ from sqlalchemy import update
 import app.database.models as m
 from app.core.constants import ContentStatus
 from app.database.session import session_scope
-from tests.conftest import make_wav, register_device
+from tests.conftest import make_wav, register_challenger, register_device
 
 
 ME = "/api/v1/me"
@@ -79,7 +79,7 @@ async def test_quota_counts_validated_voices_not_received_ones(
     assert await task_ids(client, fresh) == [PROMPT_A, PROMPT_B]  # reçue mais non validée : pas d'objectif atteint
 
     for _ in range(3):
-        await vote(client, await register_device(client), recording_a, "oui")
+        await vote(client, await register_challenger(client), recording_a, "oui")
     assert await task_ids(client, fresh) == [PROMPT_B, PROMPT_A]  # 1 voix validée sur 1 visée : A passe en dernier
 
     rejected = await client.patch(
@@ -95,15 +95,15 @@ async def test_quota_counts_validated_voices_not_received_ones(
 # ------------------------------------------------------------------------------ D46 : points de vote
 async def test_only_yes_voters_earn_points_when_consensus_validates(client: AsyncClient, device: dict) -> None:
     recording_id = await send_voice(client, device, PROMPT_A)
-    no_voter = await register_device(client)
+    no_voter = await register_challenger(client)
     await vote(client, no_voter, recording_id, "non")
-    yes_voters = [await register_device(client) for _ in range(3)]
+    yes_voters = [await register_challenger(client) for _ in range(3)]
     for voter in yes_voters:
         await vote(client, voter, recording_id, "oui")  # validée au 3e oui
 
     assert (await points(client, device))["pendingPoints"] == 10
     for voter in yes_voters:
-        assert (await points(client, voter))["pendingPoints"] == 2
+        assert (await points(client, voter))["confirmedPoints"] == 2
     assert (await points(client, no_voter))["pendingPoints"] == 0
 
 
@@ -111,7 +111,7 @@ async def test_only_yes_voters_earn_points_when_a_linguist_validates(
     client: AsyncClient, device: dict, admin_headers: dict
 ) -> None:
     recording_id = await send_voice(client, device, PROMPT_A)
-    yes_voter, no_voter = await register_device(client), await register_device(client)
+    yes_voter, no_voter = await register_challenger(client), await register_challenger(client)
     await vote(client, yes_voter, recording_id, "oui")
     await vote(client, no_voter, recording_id, "non")
     done = await client.patch(
@@ -120,7 +120,7 @@ async def test_only_yes_voters_earn_points_when_a_linguist_validates(
     assert done.status_code == 200
 
     assert (await points(client, device))["pendingPoints"] == 10
-    assert (await points(client, yes_voter))["pendingPoints"] == 2
+    assert (await points(client, yes_voter))["confirmedPoints"] == 2
     assert (await points(client, no_voter))["pendingPoints"] == 0
 
 
@@ -153,7 +153,7 @@ async def test_streak_bonus_is_not_part_of_confirmed_points(
             )
     recording_id = await send_voice(client, device, PROMPT_A)
     for _ in range(3):
-        await vote(client, await register_device(client), recording_id, "oui")
+        await vote(client, await register_challenger(client), recording_id, "oui")
 
     email = "serie@kumakaan.gn"
     assert (await client.post(f"{ME}/challenger/code", headers=device, json={"email": email})).status_code == 202

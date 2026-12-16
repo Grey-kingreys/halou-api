@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 from httpx import AsyncClient
 
-from tests.conftest import SOUSSOU_PROMPT, make_wav, register_device
+from tests.conftest import SOUSSOU_PROMPT, make_wav, register_challenger, register_device
 
 
 PROMPT = "00000000-0000-4000-8000-000000000000"
@@ -103,7 +103,7 @@ async def test_export_labels_each_voice_with_word_and_sentence(
 ) -> None:
     recording_id = (await _send(client, device)).json()["id"]
     for _ in range(3):
-        listener = await register_device(client)
+        listener = await register_challenger(client)
         batch = {"items": [{"id": str(uuid.uuid4()), "recordingId": recording_id, "vote": "oui"}]}
         await client.post("/api/v1/validations", headers=listener, json=batch)
     export = await client.get("/api/v1/admin/exports/dataset.csv?languageCode=fuf", headers=admin_headers)
@@ -139,7 +139,8 @@ async def test_upload_checks_format_duration_and_checksum(client: AsyncClient, d
     assert good.status_code == 201
 
 
-async def test_community_validation_reaches_consensus(client: AsyncClient, device: dict, admin_headers: dict) -> None:
+async def test_community_validation_reaches_consensus(client: AsyncClient, seeded: None, admin_headers: dict) -> None:
+    device = await register_challenger(client)
     recording_id = (await _send(client, device)).json()["id"]
     # L'auteur ne juge pas sa propre voix et ne la voit pas dans ses écoutes
     assert (await client.get("/api/v1/validation-tasks", headers=device)).json() == []
@@ -161,7 +162,7 @@ async def test_community_validation_reaches_consensus(client: AsyncClient, devic
             assert stats["recordingsValidated"] == 0
             before = await client.get("/api/v1/admin/exports/dataset.csv", headers=admin_headers)
             assert recording_id not in before.text
-        listener = await register_device(client)
+        listener = await register_challenger(client)
         tasks = (await client.get("/api/v1/validation-tasks", headers=listener)).json()
         assert tasks[0]["id"] == recording_id
         audio = await client.get(tasks[0]["audioUrl"], headers=listener)
@@ -198,7 +199,7 @@ async def test_listening_and_voting_stay_in_own_language(
     )
     assert sent.status_code == 201
 
-    listener = await register_device(client, "fuf")
+    listener = await register_challenger(client, "fuf")
     tasks = (await client.get("/api/v1/validation-tasks", headers=listener)).json()
     assert [t["id"] for t in tasks] == [pular_id]
     # Asking for another language is refused, never served
@@ -242,3 +243,29 @@ async def test_withdrawal_deletes_voices_and_revokes_token(
     ).status_code == 404
     export = await client.get("/api/v1/admin/exports/dataset.csv?status=retire", headers=admin_headers)
     assert recording_id not in export.text
+
+
+async def test_listening_routes_require_a_challenger_account(client: AsyncClient, device: dict) -> None:
+    recording_id = (await _send(client, device)).json()["id"]
+    anonymous = await register_device(client)
+    vote = {"items": [{"id": str(uuid.uuid4()), "recordingId": recording_id, "vote": "oui"}]}
+    refused = [
+        await client.get("/api/v1/validation-tasks", headers=anonymous),
+        await client.get(f"/api/v1/recordings/{recording_id}/audio", headers=anonymous),
+        await client.post("/api/v1/validations", headers=anonymous, json=vote),
+    ]
+    for response in refused:
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "compte_requis"
+        assert response.json()["error"]["message"] == "Créez votre compte pour écouter et juger les voix."
+    # Nothing was counted
+    own_audio = await client.get(f"/api/v1/recordings/{recording_id}/audio", headers=device)
+    assert own_audio.status_code == 200  # one's own voice stays reachable without account
+
+    challenger = await register_challenger(client)
+    assert [t["id"] for t in (await client.get("/api/v1/validation-tasks", headers=challenger)).json()] == [
+        recording_id
+    ]
+    assert (await client.get(f"/api/v1/recordings/{recording_id}/audio", headers=challenger)).status_code == 200
+    accepted = await client.post("/api/v1/validations", headers=challenger, json=vote)
+    assert accepted.json()["items"][0]["result"] == "accepte"
