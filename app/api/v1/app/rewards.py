@@ -3,10 +3,10 @@
 from fastapi import APIRouter, status
 from fastapi.responses import JSONResponse
 
-from app.api.dependencies import CurrentContributor, DbSession
+from app.api.dependencies import CurrentChallengerContributor, CurrentContributor, DbSession
 from app.core.constants import SyncResult
 from app.core.exceptions import error_responses
-from app.schemas.collection.reward import RedemptionIn, RedemptionReceipt, RewardOfferOut
+from app.schemas.collection.reward import RedemptionIn, RedemptionOut, RedemptionReceipt, RewardOfferOut
 from app.services.collection.reward_service import RewardService
 
 
@@ -17,6 +17,16 @@ router = APIRouter(tags=["Application : Récompenses"], responses=error_response
 async def list_rewards(_: CurrentContributor, session: DbSession) -> list:
     """Offers that points can be exchanged for, in display order (`inStock: false` once the stock is used up)."""
     return list(await RewardService(session).active_offers())
+
+
+@router.get("/me/redemptions", response_model=list[RedemptionOut], responses=error_responses(403))
+async def list_my_redemptions(contributor: CurrentChallengerContributor, session: DbSession) -> list:
+    """My last 50 exchange requests (all the phones of my account), newest first.
+
+    `status`: en_attente, servie or refusee (see the exchange statuses). The administrator's note is not shown.
+    A phone without account gets `compte_requis` (403).
+    """
+    return list(await RewardService(session).my_requests(contributor))
 
 
 @router.post(

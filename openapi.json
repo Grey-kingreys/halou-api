@@ -1494,7 +1494,7 @@
           "Application : Challenger"
         ],
         "summary": "Get Leaderboard",
-        "description": "Classement des Challengers par points confirmés : les 10 premiers et votre place.\n\nSeuls les comptes avec des points sur la période apparaissent. Les noms sont raccourcis (« Mariama D. »).\nUn téléphone sans compte reçoit `compte_requis` (403).",
+        "description": "Classement des Challengers par points confirmés : les 10 premiers et votre place.\n\nTous les comptes Challenger sont classés, y compris avec 0 point. Les noms sont raccourcis (« Mariama D. »).\nUn téléphone sans compte reçoit `compte_requis` (403).",
         "operationId": "get_leaderboard_api_v1_me_leaderboard_get",
         "security": [
           {
@@ -2217,6 +2217,87 @@
           },
           "401": {
             "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/redemptions": {
+      "get": {
+        "tags": [
+          "Application : Récompenses"
+        ],
+        "summary": "List My Redemptions",
+        "description": "My last 50 exchange requests (all the phones of my account), newest first.\n\n`status`: en_attente, servie or refusee (see the exchange statuses). The administrator's note is not shown.\nA phone without account gets `compte_requis` (403).",
+        "operationId": "list_my_redemptions_api_v1_me_redemptions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RedemptionOut"
+                  },
+                  "type": "array",
+                  "title": "Response List My Redemptions Api V1 Me Redemptions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9790,7 +9871,7 @@
             },
             "type": "array",
             "title": "Entries",
-            "description": "Les 10 premiers, seulement des comptes avec des points."
+            "description": "Les 10 premiers (les comptes sans point sont aussi classés, après les autres)."
           },
           "me": {
             "anyOf": [
@@ -9801,7 +9882,7 @@
                 "type": "null"
               }
             ],
-            "description": "Votre place, ou null si vous n'avez aucun point sur la période."
+            "description": "Votre place, toujours donnée (0 point possible) ; null seulement pour compatibilité."
           }
         },
         "type": "object",
@@ -10299,7 +10380,7 @@
           "pendingPoints": {
             "type": "integer",
             "title": "Pendingpoints",
-            "description": "Points d'un téléphone sans compte : confirmés dès qu'il passe Challenger."
+            "description": "Points pas encore décidés : voix à valider et avis donnés sur des voix encore en attente. Un téléphone sans compte y ajoute les points déjà gagnés, confirmés dès qu'il passe Challenger."
           },
           "streakDays": {
             "type": "integer",
