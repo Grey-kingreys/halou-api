@@ -25,8 +25,8 @@ POST /api/v1/contributors
 }
 ```
 
-Âge, genre et région sont **facultatifs** : un écran par question, des icônes, un guide vocal
-(`choisir_age`, puis `age_18_24`…), et un bouton « passer ». Aucun champ d'identité n'est accepté (422).
+Âge, genre et région sont **facultatifs** à l'inscription simple : un écran par question, des icônes, et un bouton « passer ».
+Un compte Challenger les complète une fois, avec le nom (`PUT /me/profile`). Aucun champ d'identité n'est accepté (422).
 
 Le nom de chaque langue est dit par un audio obligatoire (`nameAudioUrl`, aussi dans `language` du paquet) : une langue sans cet audio n'apparaît pas.
 `missingVoiceGuides` liste les guides pas encore enregistrés : afficher l'icône seule en attendant.
