@@ -4,8 +4,9 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, computed_field, model_validator
+from pydantic import Field, computed_field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
 
 
 _DEV_SECRET = "dev-secret-key-change-me-dev-secret-key-change-me"
@@ -49,7 +50,10 @@ class Settings(BaseSettings):
     POSTGRES_DB: str = "kumakaan"
     DB_POOL_SIZE: int = 10
     DB_MAX_OVERFLOW: int = 20
-    DATABASE_URL_OVERRIDE: str | None = Field(default=None, description="URL complète (tests : sqlite+aiosqlite)")
+    DATABASE_URL_OVERRIDE: str | None = Field(
+        default=None,
+        description="URL complète qui remplace POSTGRES_* (production : URL Dokploy ; tests : sqlite+aiosqlite)",
+    )
 
     # --- Redis (quotas partagés entre workers ; vide = compteurs en mémoire) --
     REDIS_URL: str = ""
@@ -108,12 +112,41 @@ class Settings(BaseSettings):
             f"@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
         )
 
+    @field_validator("DATABASE_URL_OVERRIDE", mode="before")
+    @classmethod
+    def _use_async_postgres_driver(cls, value: object) -> object:
+        """Accepte l'URL PostgreSQL telle que la donne l'hébergeur et lui ajoute le driver asynchrone.
+
+        « postgres:// » et « postgresql:// » deviennent « postgresql+asyncpg:// » ; une chaîne vide vaut None.
+
+        Args:
+            value: valeur brute lue dans l'environnement.
+
+        Returns:
+            L'URL utilisable par SQLAlchemy en asynchrone, None si vide, ou la valeur inchangée.
+        """
+        if not isinstance(value, str):
+            return value
+        value = value.strip()
+        if not value:
+            return None
+        for prefix in ("postgresql://", "postgres://"):
+            if value.startswith(prefix):
+                return "postgresql+asyncpg://" + value[len(prefix) :]
+        return value
+
+    def _database_password(self) -> str:
+        """Mot de passe réellement utilisé pour la base : celui de l'URL complète si elle est fournie."""
+        if self.DATABASE_URL_OVERRIDE:
+            return make_url(self.DATABASE_URL_OVERRIDE).password or ""
+        return self.POSTGRES_PASSWORD
+
     @model_validator(mode="after")
     def _refuse_dev_secrets_in_production(self) -> "Settings":
         """Bloque le démarrage en production si une valeur de développement est restée en place.
 
         Sont refusés : DEBUG actif, une clé secrète vide, par défaut, contenant « change-me » ou de moins
-        de 32 caractères, et le mot de passe PostgreSQL par défaut.
+        de 32 caractères, et le mot de passe PostgreSQL par défaut (celui de DATABASE_URL_OVERRIDE s'il est fourni).
 
         Returns:
             Les paramètres, inchangés, s'ils sont acceptables.
@@ -127,8 +160,11 @@ class Settings(BaseSettings):
                 weak.append("SECRET_KEY")
             elif len(self.SECRET_KEY) < 32:
                 weak.append("SECRET_KEY (moins de 32 caractères)")
-            if self.POSTGRES_PASSWORD in ("", "kumakaan") or "change-me" in self.POSTGRES_PASSWORD.lower():
-                weak.append("POSTGRES_PASSWORD")
+            password = self._database_password()
+            if password in ("", "kumakaan") or "change-me" in password.lower():
+                weak.append(
+                    "DATABASE_URL_OVERRIDE (mot de passe)" if self.DATABASE_URL_OVERRIDE else "POSTGRES_PASSWORD"
+                )
             if self.DEBUG:
                 weak.append("DEBUG (doit valoir false)")
             if weak:
