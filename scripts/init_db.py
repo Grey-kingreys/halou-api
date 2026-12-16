@@ -30,11 +30,13 @@ ROLE_DESCRIPTIONS = {
     RoleName.ANALYST: "Tableau de bord, écoute, contributeurs et export du jeu de données",
 }
 
-# Codes ISO 639-3 : fuf = Pular (Fouta-Djalon), sus = Soussou, emk = Malinké (maninkakan oriental)
+# Codes ISO 639-3 : fuf = Pular (Fouta-Djalon), sus = Soussou, emk = Malinké (maninkakan oriental), kpl = Kpelé
+# Kpelé starts inactive: a language needs the audio of its name to be activated (upload it in the back office)
 LANGUAGES = (
     {"code": "fuf", "name": "Pular", "native_name": "Pulaar", "color": "#2E7D32", "sort_order": 1},
     {"code": "sus", "name": "Soussou", "native_name": "Sosoxui", "color": "#1565C0", "sort_order": 2},
     {"code": "emk", "name": "Malinké", "native_name": "Maninkakan", "color": "#EF6C00", "sort_order": 3},
+    {"code": "kpl", "name": "Kpelé", "native_name": "Kpɛlɛ", "color": "#6A1B9A", "sort_order": 4, "is_active": False},
 )
 
 # Audio of each language name, said in the language (recorded by the team, copied from the PWA)

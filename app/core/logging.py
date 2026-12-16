@@ -19,6 +19,8 @@ _SENSITIVE_KEYS = {
     "cookie",
     "phone",
     "telephone",
+    "code",
+    "dev_code",
 }
 
 

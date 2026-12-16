@@ -107,7 +107,7 @@ class ChallengerService:
             )
             masked = mask_email(target)
         else:
-            logger.info("sms_simule", target=mask_phone(target), code=code)
+            logger.info("sms_simule", target=mask_phone(target))
             if settings.ENVIRONMENT == "development":
                 dev_code = code
             masked = mask_phone(target)

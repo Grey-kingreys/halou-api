@@ -1,8 +1,11 @@
 """Ce fichier sert à créer l'application FastAPI : middlewares, routes, cycle de vie et métriques."""
 
-from fastapi import FastAPI
+import hmac
+
+from fastapi import FastAPI, Request
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
+from starlette.types import Scope
 
 from app import __version__
 from app.api.v1.router import api_router
@@ -64,6 +67,24 @@ OPENAPI_TAGS: list[dict[str, str]] = [
 ]
 
 
+class CrossOriginStaticFiles(StaticFiles):
+    """Static files readable from other origins: the PWA and the web app load media from their own domains."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        """Return the file with the cross-origin resource policy header.
+
+        Args:
+            path: path of the file under the mounted directory.
+            scope: ASGI scope of the request.
+
+        Returns:
+            The static response, with `Cross-Origin-Resource-Policy: cross-origin`.
+        """
+        response = await super().get_response(path, scope)
+        response.headers["Cross-Origin-Resource-Policy"] = "cross-origin"
+        return response
+
+
 def create_app() -> FastAPI:
     """Construit l'application FastAPI (également utilisée par les tests).
 
@@ -77,7 +98,8 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
         docs_url="/docs" if not settings.is_production else None,
         redoc_url="/redoc" if not settings.is_production else None,
-        openapi_url=f"{settings.API_V1_PREFIX}/openapi.json",
+        # The schema is not needed at runtime: web and pwa generate their types from the versioned api/openapi.json
+        openapi_url=f"{settings.API_V1_PREFIX}/openapi.json" if not settings.is_production else None,
         openapi_tags=OPENAPI_TAGS,
     )
     register_middlewares(app)
@@ -85,18 +107,25 @@ def create_app() -> FastAPI:
     # 422, 429 et 500 sont possibles sur toutes les routes : la 422 remplace aussi le format par défaut de FastAPI
     app.include_router(api_router, prefix=settings.API_V1_PREFIX, responses=error_responses(422, 429, 500))
 
-    if not settings.is_production:
-        # En production, Nginx sert /media directement depuis le volume partagé
-        settings.MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
-        app.mount(settings.MEDIA_URL, StaticFiles(directory=settings.MEDIA_ROOT), name="media")
+    # The API serves /media itself in every environment (Dokploy has no Nginx in front, only Traefik)
+    settings.MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
+    app.mount(settings.MEDIA_URL, CrossOriginStaticFiles(directory=settings.MEDIA_ROOT), name="media")
 
     @app.get("/metrics", include_in_schema=False)
-    async def metrics() -> Response:
-        """Expose les métriques Prometheus (bloqué côté Nginx en production, réseau interne uniquement).
+    async def metrics(request: Request) -> Response:
+        """Expose les métriques Prometheus (en production : seulement avec le jeton METRICS_TOKEN, sinon 404).
+
+        Args:
+            request: requête entrante (en-tête Authorization en production).
 
         Returns:
-            La réponse au format texte Prometheus.
+            La réponse au format texte Prometheus, ou 404 si l'accès n'est pas autorisé en production.
         """
+        if settings.is_production:
+            expected = settings.METRICS_TOKEN
+            given = request.headers.get("authorization", "")
+            if not expected or not hmac.compare_digest(given.encode(), f"Bearer {expected}".encode()):
+                return Response(status_code=404)
         body, content_type = render_metrics()
         return Response(content=body, media_type=content_type)
 

@@ -92,6 +92,7 @@ class Settings(BaseSettings):
     # --- Observabilité -----------------------------------------------------
     LOG_LEVEL: str = "INFO"
     LOG_JSON: bool = False
+    METRICS_TOKEN: str = ""  # production: /metrics answers only to "Authorization: Bearer <token>"; empty = 404
 
     # ----------------------------------------------------------------------
     # Champs calculés

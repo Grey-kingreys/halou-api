@@ -345,7 +345,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             La réponse d'erreur avec le code HTTP de l'exception.
         """
         log = logger.error if exc.status_code >= 500 and exc.status_code != 501 else logger.warning
-        log("erreur_metier", code=exc.code, message=exc.message, path=request.url.path)
+        log("erreur_metier", error_code=exc.code, message=exc.message, path=request.url.path)
         return JSONResponse(status_code=exc.status_code, content=_payload(request, exc.code, exc.message, exc.details))
 
     @app.exception_handler(StarletteHTTPException)
