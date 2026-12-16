@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, File, Form, Query, UploadFile, status
 from fastapi.responses import FileResponse, JSONResponse
 
-from app.api.dependencies import CurrentContributor, DbSession
+from app.api.dependencies import CurrentChallengerContributor, CurrentContributor, DbSession
 from app.core.constants import SyncResult
 from app.core.exceptions import error_responses
 from app.schemas.collection.prompt import TaskOut
@@ -85,14 +85,14 @@ async def sync_status(payload: SyncStatusIn, contributor: CurrentContributor, se
     return await RecordingService(session).sync_status(contributor, payload.recording_ids, payload.validation_ids)
 
 
-@router.get("/validation-tasks", response_model=list[ValidationTaskOut])
+@router.get("/validation-tasks", response_model=list[ValidationTaskOut], responses=error_responses(403))
 async def list_validation_tasks(
-    contributor: CurrentContributor,
+    contributor: CurrentChallengerContributor,
     session: DbSession,
     language_code: str | None = Query(None, alias="languageCode"),
     limit: int = Query(10, ge=1, le=50),
 ) -> list:
-    """Voix d'autres personnes à écouter puis juger d'un geste (oui / non)."""
+    """Voix d'autres personnes à écouter puis juger d'un geste (oui / non). Réservé aux comptes Challenger."""
     recordings = await RecordingService(session).validation_tasks(contributor, language_code, limit)
     return [
         {
@@ -112,12 +112,14 @@ async def list_validation_tasks(
     responses={200: {"content": {"audio/*": {}}}} | error_responses(403, 404),
 )
 async def get_recording_audio(recording_id: str, contributor: CurrentContributor, session: DbSession) -> FileResponse:
-    """Audio d'une voix : pour son auteur, ou pour une écoute de validation dans la même langue."""
+    """Audio d'une voix : pour son auteur, ou pour un compte Challenger qui l'écoute dans la même langue."""
     path, mime = await RecordingService(session).audio_for_listener(contributor, recording_id)
     return FileResponse(path, media_type=mime)
 
 
-@router.post("/validations", response_model=SyncBatchResult)
-async def submit_validations(payload: ValidationBatch, contributor: CurrentContributor, session: DbSession) -> dict:
+@router.post("/validations", response_model=SyncBatchResult, responses=error_responses(403))
+async def submit_validations(
+    payload: ValidationBatch, contributor: CurrentChallengerContributor, session: DbSession
+) -> dict:
     """Envoie un ou plusieurs avis (jusqu'à 100, créés hors connexion). Chaque avis a son propre résultat."""
     return {"items": await RecordingService(session).vote_batch(contributor, payload.items)}

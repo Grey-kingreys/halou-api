@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authentication import AuthenticatedUser, resolve_user_from_token
 from app.core.config import settings
-from app.core.exceptions import AuthenticationError, PermissionDeniedError
+from app.core.exceptions import AccountRequiredError, AuthenticationError, PermissionDeniedError
 from app.core.permissions import Permission, has_permissions
 from app.core.rate_limiting import client_ip
 from app.database.models.collection.contributor import Contributor
@@ -115,3 +115,17 @@ async def get_current_contributor(
 
 
 CurrentContributor = Annotated[Contributor, Depends(get_current_contributor)]
+
+
+async def get_current_challenger(contributor: CurrentContributor) -> Contributor:
+    """Exige un contributeur rattaché à un compte Challenger.
+
+    Raises:
+        AccountRequiredError: téléphone sans compte.
+    """
+    if not contributor.account_id:
+        raise AccountRequiredError()
+    return contributor
+
+
+CurrentChallengerContributor = Annotated[Contributor, Depends(get_current_challenger)]

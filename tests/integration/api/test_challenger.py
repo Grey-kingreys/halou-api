@@ -10,7 +10,7 @@ from httpx import AsyncClient
 import app.database.models as m
 from app.core.config import settings
 from app.database.session import session_scope
-from tests.conftest import make_wav, register_device
+from tests.conftest import make_wav, register_challenger, register_device
 
 
 ME = "/api/v1/me"
@@ -263,7 +263,7 @@ async def test_points_are_credited_only_at_validation_pending_then_confirmed(
         "contributedToday": True,
     }
 
-    listeners = [await register_device(client) for _ in range(3)]
+    listeners = [await register_challenger(client) for _ in range(3)]
     for listener in listeners[:2]:
         await vote_yes(client, listener, recording_id)
     assert (await points(client, device))["pendingPoints"] == 0  # 2 avis ne valident pas : rien n'est crédité
@@ -273,12 +273,12 @@ async def test_points_are_credited_only_at_validation_pending_then_confirmed(
     author = await points(client, device)
     assert author["pendingPoints"] == 10 and author["confirmedPoints"] == 0
     for listener in listeners:
-        assert (await points(client, listener))["pendingPoints"] == 2
+        assert (await points(client, listener))["confirmedPoints"] == 2
 
     await become_challenger(client, device, outbox, "points@kumakaan.gn")
     author = await points(client, device)
     assert author["confirmedPoints"] == 10 and author["pendingPoints"] == 0
-    assert (await points(client, listeners[0]))["pendingPoints"] == 2  # les anonymes restent en attente
+    assert (await points(client, listeners[0]))["confirmedPoints"] == 2  # le compte du juge garde ses points
 
 
 async def test_validating_twice_never_credits_twice(
@@ -286,7 +286,7 @@ async def test_validating_twice_never_credits_twice(
 ) -> None:
     recording_id = await send_voice(client, device)
     for _ in range(3):
-        await vote_yes(client, await register_device(client), recording_id)
+        await vote_yes(client, await register_challenger(client), recording_id)
     await client.patch(f"/api/v1/admin/recordings/{recording_id}", headers=admin_headers, json={"status": "en_attente"})
     again = await client.patch(
         f"/api/v1/admin/recordings/{recording_id}", headers=admin_headers, json={"status": "valide"}
@@ -309,7 +309,7 @@ async def test_account_points_add_up_across_phones(client: AsyncClient, device: 
     for headers in (device, second):
         recording_id = await send_voice(client, headers)
         for _ in range(3):
-            await vote_yes(client, await register_device(client), recording_id)
+            await vote_yes(client, await register_challenger(client), recording_id)
     await become_challenger(client, device, outbox, "somme@kumakaan.gn")
     assert (await points(client, device))["confirmedPoints"] == 10
     await become_challenger(client, second, outbox, "somme@kumakaan.gn")

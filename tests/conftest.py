@@ -7,6 +7,7 @@ Par défaut les tests tournent sur SQLite (aucun service requis). Pour PostgreSQ
 import io
 import os
 import tempfile
+import uuid
 import wave
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -29,6 +30,7 @@ import pytest  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 from pwdlib import PasswordHash  # noqa: E402
 from pwdlib.hashers.argon2 import Argon2Hasher  # noqa: E402
+from sqlalchemy import select  # noqa: E402
 
 import app.core.security as security  # noqa: E402
 import app.database.models as m  # noqa: E402
@@ -36,6 +38,7 @@ from app.core.constants import ContentStatus, PromptKind, RoleName  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
 from app.database.base import Base  # noqa: E402
 from app.database.session import engine, session_scope  # noqa: E402
+from app.services.collection.contributor_service import hash_device_token  # noqa: E402
 
 
 # Argon2 est volontairement lent (~0,1 s par hachage ou vérification) : c'est ce qui protège les mots de passe.
@@ -221,6 +224,22 @@ async def register_device(client: AsyncClient, language: str = "fuf", **profile:
     response = await client.post("/api/v1/contributors", json=payload | profile)
     assert response.status_code == 201, response.text
     return {"X-Device-Token": response.json()["deviceToken"]}
+
+
+async def register_challenger(client: AsyncClient, language: str = "fuf", **profile: str) -> dict[str, str]:
+    """Inscrit un téléphone déjà rattaché à un compte Challenger (sans passer par le code de confirmation)."""
+    headers = await register_device(client, language, **profile)
+    async with session_scope() as s:
+        contributor = (
+            await s.execute(
+                select(m.Contributor).where(m.Contributor.token_hash == hash_device_token(headers["X-Device-Token"]))
+            )
+        ).scalar_one()
+        account = m.Account(email=f"{uuid.uuid4().hex[:12]}@test.gn")
+        s.add(account)
+        await s.flush()
+        contributor.account_id = account.id
+    return headers
 
 
 @pytest.fixture

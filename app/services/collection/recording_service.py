@@ -16,7 +16,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.authentication import AuthenticatedUser
 from app.core.config import settings
 from app.core.constants import AuditAction, RecordingStatus, SyncResult, Vote
-from app.core.exceptions import ConflictError, NotFoundError, PermissionDeniedError, ValidationError
+from app.core.exceptions import (
+    AccountRequiredError,
+    ConflictError,
+    NotFoundError,
+    PermissionDeniedError,
+    ValidationError,
+)
 from app.core.storage import delete_recording_file, recording_file, save_recording
 from app.database.base import as_utc, utcnow
 from app.database.models.collection.contributor import Contributor
@@ -157,6 +163,8 @@ class RecordingService:
     async def audio_for_listener(self, contributor: Contributor, recording_id: str) -> tuple[str, str]:
         """Fichier d'une voix, pour son auteur ou pour un auditeur de la même langue."""
         recording = await self.recordings.get_or_404(recording_id)
+        if recording.contributor_id != contributor.id and not contributor.account_id:
+            raise AccountRequiredError()  # listening to other people's voices is for Challenger accounts
         allowed = recording.contributor_id == contributor.id or (
             recording.status == RecordingStatus.PENDING and recording.language_code == contributor.language_code
         )

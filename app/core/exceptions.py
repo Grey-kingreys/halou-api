@@ -82,6 +82,13 @@ class PermissionDeniedError(KumakaanError):
     message = "Vous n'avez pas les droits nécessaires pour cette action."
 
 
+class AccountRequiredError(PermissionDeniedError):
+    """Action réservée aux comptes Challenger, demandée depuis un téléphone sans compte (HTTP 403)."""
+
+    code = "compte_requis"
+    message = "Créez votre compte pour écouter et juger les voix."
+
+
 class ValidationError(KumakaanError):
     """Données fournies invalides (HTTP 422)."""
 
