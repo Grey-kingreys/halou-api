@@ -192,6 +192,151 @@
         }
       }
     },
+    "/api/v1/auth/invitation": {
+      "get": {
+        "tags": [
+          "Authentification"
+        ],
+        "summary": "Get Invitation",
+        "description": "Vérifie un lien d'invitation et dit à qui il est destiné (public, 10 appels par minute et par IP au plus).",
+        "operationId": "get_invitation_api_v1_auth_invitation_get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/invitation/accept": {
+      "post": {
+        "tags": [
+          "Authentification"
+        ],
+        "summary": "Accept Invitation",
+        "description": "Enregistre le mot de passe choisi et ouvre la session (même réponse que la connexion).",
+        "operationId": "accept_invitation_api_v1_auth_invitation_accept_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationAccept"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/refresh": {
       "post": {
         "tags": [
@@ -1549,7 +1694,7 @@
           "Application : Collecte"
         ],
         "summary": "List Validation Tasks",
-        "description": "Voix d'autres personnes à écouter puis juger d'un geste (oui / non).",
+        "description": "Voix d'autres personnes à écouter puis juger d'un geste (oui / non). Réservé aux comptes Challenger.",
         "operationId": "list_validation_tasks_api_v1_validation_tasks_get",
         "security": [
           {
@@ -1640,6 +1785,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1650,7 +1805,7 @@
           "Application : Collecte"
         ],
         "summary": "Get Recording Audio",
-        "description": "Audio d'une voix : pour son auteur, ou pour une écoute de validation dans la même langue.",
+        "description": "Audio d'une voix : pour son auteur, ou pour un compte Challenger qui l'écoute dans la même langue.",
         "operationId": "get_recording_audio_api_v1_recordings__recording_id__audio_get",
         "security": [
           {
@@ -1799,6 +1954,16 @@
           },
           "401": {
             "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4564,7 +4729,7 @@
           "Administration : Comptes"
         ],
         "summary": "Create User",
-        "description": "Crée un compte du back-office.",
+        "description": "Crée un compte du back-office sans mot de passe et envoie à la personne un lien pour le choisir (72 h).",
         "operationId": "create_user_api_v1_admin_users_post",
         "security": [
           {
@@ -4587,7 +4752,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserOut"
+                  "$ref": "#/components/schemas/UserInvitedOut"
                 }
               }
             }
@@ -4634,6 +4799,114 @@
           },
           "403": {
             "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action incompatible avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{user_id}/invitation": {
+      "post": {
+        "tags": [
+          "Administration : Comptes"
+        ],
+        "summary": "Renvoyer l'invitation",
+        "description": "Renvoie l'email d'invitation (nouveau lien, les précédents deviennent invalides).",
+        "operationId": "resend_invitation_api_v1_admin_users__user_id__invitation_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserInvitedOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6860,6 +7133,48 @@
         "title": "Gender",
         "description": "Genre déclaré (facultatif)."
       },
+      "InvitationAccept": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Token"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Password"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "token",
+          "password"
+        ],
+        "title": "InvitationAccept",
+        "description": "Choix du mot de passe à partir du lien reçu par email."
+      },
+      "InvitationInfo": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "fullName": {
+            "type": "string",
+            "title": "Fullname"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "fullName"
+        ],
+        "title": "InvitationInfo",
+        "description": "Personne à qui l'invitation est destinée (affichée sur la page de choix du mot de passe)."
+      },
       "LanguageAdminOut": {
         "properties": {
           "code": {
@@ -7243,6 +7558,11 @@
             ],
             "title": "Lastloginat"
           },
+          "invitationPending": {
+            "type": "boolean",
+            "title": "Invitationpending",
+            "description": "Vrai tant que la personne n'a pas choisi son mot de passe."
+          },
           "permissions": {
             "items": {
               "type": "string"
@@ -7258,7 +7578,8 @@
           "email",
           "fullName",
           "role",
-          "isActive"
+          "isActive",
+          "invitationPending"
         ],
         "title": "MeOut",
         "description": "Profil de l'utilisateur connecté, avec ses permissions (le frontend masque les menus en fonction)."
@@ -8752,11 +9073,6 @@
             "type": "string",
             "maxLength": 60,
             "title": "Role"
-          },
-          "password": {
-            "type": "string",
-            "maxLength": 128,
-            "title": "Password"
           }
         },
         "additionalProperties": false,
@@ -8764,11 +9080,68 @@
         "required": [
           "email",
           "fullName",
-          "role",
-          "password"
+          "role"
         ],
         "title": "UserCreate",
         "description": "Création d'un compte par un super-administrateur."
+      },
+      "UserInvitedOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "fullName": {
+            "type": "string",
+            "title": "Fullname"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "isActive": {
+            "type": "boolean",
+            "title": "Isactive"
+          },
+          "lastLoginAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastloginat"
+          },
+          "invitationPending": {
+            "type": "boolean",
+            "title": "Invitationpending",
+            "description": "Vrai tant que la personne n'a pas choisi son mot de passe."
+          },
+          "invitationEmailSent": {
+            "type": "boolean",
+            "title": "Invitationemailsent",
+            "description": "Faux si l'email n'a pas pu partir : renvoyez l'invitation."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "fullName",
+          "role",
+          "isActive",
+          "invitationPending",
+          "invitationEmailSent"
+        ],
+        "title": "UserInvitedOut",
+        "description": "Compte créé ou réinvité, avec le résultat de l'envoi de l'email d'invitation."
       },
       "UserOut": {
         "properties": {
@@ -8803,6 +9176,11 @@
               }
             ],
             "title": "Lastloginat"
+          },
+          "invitationPending": {
+            "type": "boolean",
+            "title": "Invitationpending",
+            "description": "Vrai tant que la personne n'a pas choisi son mot de passe."
           }
         },
         "type": "object",
@@ -8811,7 +9189,8 @@
           "email",
           "fullName",
           "role",
-          "isActive"
+          "isActive",
+          "invitationPending"
         ],
         "title": "UserOut",
         "description": "Compte du back-office."

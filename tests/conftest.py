@@ -181,6 +181,13 @@ async def client() -> AsyncIterator[AsyncClient]:
         yield http
 
 
+async def set_password(email: str, password: str = PASSWORD) -> None:
+    """Donne un mot de passe à un compte créé par l'API (qui n'en a pas avant l'invitation)."""
+    async with session_scope() as s:
+        user = (await s.execute(select(m.User).where(m.User.email == email))).unique().scalar_one()
+        user.hashed_password = hash_password(password)
+
+
 async def _login(client: AsyncClient, email: str) -> dict[str, str]:
     """Connecte un compte de test et renvoie l'en-tête d'autorisation."""
     response = await client.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})

@@ -105,6 +105,13 @@ class RateLimitError(KumakaanError):
     message = "Trop de requêtes, veuillez réessayer plus tard."
 
 
+class InvalidInvitationError(NotFoundError):
+    """Lien d'invitation inconnu, périmé ou déjà utilisé (HTTP 404)."""
+
+    code = "invitation_invalide"
+    message = "Ce lien n'est plus valable. Demandez une nouvelle invitation à un administrateur."
+
+
 class InvalidCodeError(ValidationError):
     """Code de confirmation faux ou introuvable (HTTP 422)."""
 

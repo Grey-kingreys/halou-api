@@ -9,12 +9,12 @@ from app.core.authentication import AuthenticatedUser
 from app.core.constants import AuditAction, LogLevel, RoleName
 from app.core.exceptions import ConflictError, ValidationError, error_responses
 from app.core.permissions import Permission
-from app.core.security import hash_password
 from app.database.models.common.user import User
 from app.database.repositories.common.user_repository import RoleRepository, UserRepository
 from app.schemas.common.base import Page
-from app.schemas.common.user import RoleOut, UserCreate, UserOut, UserUpdate
+from app.schemas.common.user import RoleOut, UserCreate, UserInvitedOut, UserOut, UserUpdate
 from app.services.common.audit_service import AuditService
+from app.services.common.invitation_service import InvitationService
 
 
 router = APIRouter(prefix="/users", tags=["Administration : Comptes"], responses=error_responses(401, 403))
@@ -40,19 +40,19 @@ async def list_users(admin: Admin, session: DbSession, page: Pagination) -> dict
     return {"items": items, "total": await repo.count(), "offset": page.offset, "limit": page.limit}
 
 
-@router.post("", response_model=UserOut, status_code=201, responses=error_responses(409))
-async def create_user(payload: UserCreate, admin: Admin, session: DbSession) -> User:
-    """Crée un compte du back-office.
+@router.post("", response_model=UserInvitedOut, status_code=201, responses=error_responses(409))
+async def create_user(payload: UserCreate, admin: Admin, session: DbSession) -> dict:
+    """Crée un compte du back-office sans mot de passe et envoie à la personne un lien pour le choisir (72 h).
 
     \f
 
     Args:
-        payload: identité, rôle et mot de passe initial.
+        payload: identité et rôle.
         admin: super-administrateur authentifié.
         session: session de base de données de la requête.
 
     Returns:
-        Le compte créé.
+        Le compte créé et `invitation_email_sent` (faux si l'email n'a pas pu partir : renvoyer l'invitation).
 
     Raises:
         ConflictError: e-mail déjà utilisé.
@@ -67,19 +67,38 @@ async def create_user(payload: UserCreate, admin: Admin, session: DbSession) -> 
     user = await users.create(
         email=payload.email.lower(),
         full_name=payload.full_name,
-        hashed_password=hash_password(payload.password),
         role_id=role.id,
     )
-    await AuditService(session).log(
-        actor=admin.full_name,
-        actor_id=admin.id,
-        action=AuditAction.CREATE,
-        module="Comptes",
-        resource=user.email,
-        ip_address=admin.ip,
-    )
     await session.refresh(user, attribute_names=["role"])
-    return user
+    sent = await InvitationService(session).invite(user, actor=admin.full_name, actor_id=admin.id, ip=admin.ip)
+    return {**UserOut.model_validate(user).model_dump(), "invitation_email_sent": sent}
+
+
+@router.post(
+    "/{user_id}/invitation",
+    response_model=UserInvitedOut,
+    responses=error_responses(404, 409),
+    summary="Renvoyer l'invitation",
+)
+async def resend_invitation(user_id: str, admin: Admin, session: DbSession) -> dict:
+    """Renvoie l'email d'invitation (nouveau lien, les précédents deviennent invalides).
+
+    \f
+
+    Args:
+        user_id: identifiant du compte.
+        admin: super-administrateur authentifié.
+        session: session de base de données de la requête.
+
+    Returns:
+        Le compte et `invitation_email_sent`.
+
+    Raises:
+        ConflictError: la personne a déjà choisi son mot de passe.
+    """
+    user = await UserRepository(session).get_or_404(user_id)
+    sent = await InvitationService(session).resend(user, actor=admin.full_name, actor_id=admin.id, ip=admin.ip)
+    return {**UserOut.model_validate(user).model_dump(), "invitation_email_sent": sent}
 
 
 @router.patch("/{user_id}", response_model=UserOut, responses=error_responses(404))
