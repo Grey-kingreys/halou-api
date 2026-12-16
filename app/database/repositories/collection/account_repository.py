@@ -4,7 +4,7 @@ from datetime import datetime
 
 from sqlalchemy import delete, func, select
 
-from app.core.constants import VerificationChannel
+from app.core.constants import PointKind, VerificationChannel
 from app.database.models.collection.account import Account, PointEntry, VerificationCode
 from app.database.models.collection.contributor import Contributor
 from app.database.models.collection.recording import Recording, Validation
@@ -100,6 +100,8 @@ class PointRepository(BaseRepository[PointEntry]):
             )
             .join(Contributor, Contributor.id == PointEntry.contributor_id)
             .where(Contributor.account_id.is_not(None))
+            # Earned points only: spending them on a reward (and its refund) must not move a person down the board.
+            .where(PointEntry.kind.in_((PointKind.RECORDING, PointKind.LISTENING)))
             .group_by(Contributor.account_id)
             .having(func.sum(PointEntry.points) > 0)
         )

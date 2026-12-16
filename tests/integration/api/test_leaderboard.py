@@ -152,3 +152,20 @@ async def test_phone_without_account_gets_compte_requis(client: AsyncClient, dev
 async def test_week_start_is_a_monday_midnight_local() -> None:
     start = week_start(datetime(2026, 12, 16, 13, 0, tzinfo=UTC))
     assert (start.weekday(), start.hour, start.minute) == (0, 0, 0) and settings.TIMEZONE == "Africa/Conakry"
+
+
+async def test_spending_points_on_a_reward_does_not_lower_the_rank(client: AsyncClient, seeded: None) -> None:
+    rate_limiter.reset()
+    spender, _ = await challenger(client, "Aissatou Bah")
+    other, _ = await challenger(client, "Mamadou Sow")
+    await give(client, spender, 30)
+    await give(client, other, 20)
+    spender_id = (await client.get("/api/v1/me", headers=spender)).json()["id"]
+    async with session_scope() as s:
+        # An exchange debits 25 points, a refused one gives them back: neither is an earned point.
+        s.add(m.PointEntry(contributor_id=spender_id, kind="echange", points=-25))
+        s.add(m.PointEntry(contributor_id=spender_id, kind="remboursement", points=5))
+
+    data = await board(client, spender, "all")
+    assert [(e["name"], e["points"]) for e in data["entries"]] == [("Aissatou B.", 30), ("Mamadou S.", 20)]
+    assert data["me"]["rank"] == 1
