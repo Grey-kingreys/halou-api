@@ -46,14 +46,17 @@ class RecordingRepository(BaseRepository[Recording]):
 
     async def withdraw_all(self, contributor_id: str) -> list[str | None]:
         """Marque « retiré » tous les enregistrements d'un contributeur et renvoie les fichiers à supprimer."""
-        paths = (
-            (await self.session.execute(select(Recording.audio_path).where(Recording.contributor_id == contributor_id)))
-            .scalars()
-            .all()
-        )
+        return await self._withdraw(Recording.contributor_id == contributor_id)
+
+    async def withdraw_one(self, recording_id: str) -> list[str | None]:
+        """Mark one recording as withdrawn (moderation decision) and return the file to delete."""
+        return await self._withdraw(Recording.id == recording_id)
+
+    async def _withdraw(self, condition: Any) -> list[str | None]:
+        paths = (await self.session.execute(select(Recording.audio_path).where(condition))).scalars().all()
         await self.session.execute(
             update(Recording)
-            .where(Recording.contributor_id == contributor_id)
+            .where(condition)
             .values(status=RecordingStatus.WITHDRAWN, audio_path=None, transcription=None)
         )
         return list(paths)

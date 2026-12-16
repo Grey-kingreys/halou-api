@@ -176,6 +176,38 @@ REJECTION_REASON_LABELS: dict[RejectionReason, str] = {
 }
 
 
+# ---------------------------------------------------------------------------
+# Moderation and fraud
+# ---------------------------------------------------------------------------
+class FlagReason(StrEnum):
+    """Why a voice is flagged."""
+
+    SPLIT_VOTES = "avis_partages"  # at least one "no" and at least one "yes"
+    MANUAL = "signalement"  # flagged by an administrator
+
+
+class FlagStatus(StrEnum):
+    """State of a flagged voice."""
+
+    OPEN = "ouvert"
+    RESOLVED = "traite"
+
+
+class FlagDecision(StrEnum):
+    """Moderation decision on a flagged voice."""
+
+    KEEP = "garder"
+    REMOVE = "retirer"  # same effect as a withdrawal by its author: audio deleted, never exported
+
+
+class SuspicionReason(StrEnum):
+    """Why a contributor account looks suspicious, from the most to the least serious."""
+
+    DAILY_VOLUME = "volume_journalier"
+    REJECTION_RATE = "taux_de_rejet"
+    SAME_DURATION = "durees_identiques"
+
+
 class ContributorMode(StrEnum):
     """Parcours d'un contributeur : sans compte (simple) ou avec un compte rattaché à un téléphone ou un email."""
 

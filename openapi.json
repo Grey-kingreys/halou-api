@@ -1549,7 +1549,7 @@
           "Application : Collecte"
         ],
         "summary": "List Validation Tasks",
-        "description": "Voix d'autres personnes à écouter puis juger d'un geste (oui / non).",
+        "description": "Voix d'autres personnes à écouter puis juger d'un geste (oui / non). Réservé aux comptes Challenger.",
         "operationId": "list_validation_tasks_api_v1_validation_tasks_get",
         "security": [
           {
@@ -1640,6 +1640,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1650,7 +1660,7 @@
           "Application : Collecte"
         ],
         "summary": "Get Recording Audio",
-        "description": "Audio d'une voix : pour son auteur, ou pour une écoute de validation dans la même langue.",
+        "description": "Audio d'une voix : pour son auteur, ou pour un compte Challenger qui l'écoute dans la même langue.",
         "operationId": "get_recording_audio_api_v1_recordings__recording_id__audio_get",
         "security": [
           {
@@ -1799,6 +1809,16 @@
           },
           "401": {
             "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4457,6 +4477,548 @@
         }
       }
     },
+    "/api/v1/admin/moderation/recordings": {
+      "get": {
+        "tags": [
+          "Administration : Modération"
+        ],
+        "summary": "List Flagged Recordings",
+        "description": "Flagged voices: those flagged by hand first, then the most recent ones.\n\nA voice is flagged when its votes are split (a voice still pending with at least one \"yes\" and one \"no\") or\nwhen an administrator flagged it. `status=traite` lists those already kept or removed.",
+        "operationId": "list_flagged_recordings_api_v1_admin_moderation_recordings_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/FlagStatus",
+              "default": "ouvert"
+            }
+          },
+          {
+            "name": "reason",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FlagReason"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reason"
+            }
+          },
+          {
+            "name": "languageCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Languagecode"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 12,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_FlaggedRecordingOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/moderation/recordings/{recording_id}/flags": {
+      "post": {
+        "tags": [
+          "Administration : Modération"
+        ],
+        "summary": "Flag Recording",
+        "description": "Flag a voice by hand, with a reason. Recorded in the audit log.",
+        "operationId": "flag_recording_api_v1_admin_moderation_recordings__recording_id__flags_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "recording_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Recording Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordingFlagIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordingFlagOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action incompatible avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/moderation/recordings/{recording_id}/resolution": {
+      "post": {
+        "tags": [
+          "Administration : Modération"
+        ],
+        "summary": "Resolve Flagged Recording",
+        "description": "Keep or remove a flagged voice and close its flags. Recorded in the audit log.\n\nRemoving has the same effect as a withdrawal by its author: the audio is deleted and the voice is never exported.",
+        "operationId": "resolve_flagged_recording_api_v1_admin_moderation_recordings__recording_id__resolution_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "recording_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Recording Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlagResolutionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlaggedRecordingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action incompatible avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/moderation/contributors": {
+      "get": {
+        "tags": [
+          "Administration : Modération"
+        ],
+        "summary": "List Suspicious Contributors",
+        "description": "Suspicious accounts: abnormal volume in one day, high rejection rate or a run of nearly identical lengths.",
+        "operationId": "list_suspicious_contributors_api_v1_admin_moderation_contributors_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SuspiciousContributorOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Suspicious Contributors Api V1 Admin Moderation Contributors Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/moderation/validator-pairs": {
+      "get": {
+        "tags": [
+          "Administration : Modération"
+        ],
+        "summary": "List Validator Pairs",
+        "description": "Cross validators: pairs who mostly give their \"yes\" votes to each other's voices.",
+        "operationId": "list_validator_pairs_api_v1_admin_moderation_validator_pairs_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ValidatorPairOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Validator Pairs Api V1 Admin Moderation Validator Pairs Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/admin/users": {
       "get": {
         "tags": [
@@ -6850,6 +7412,93 @@
         "title": "ErrorResponse",
         "description": "Format commun de toutes les réponses d'erreur de l'API."
       },
+      "FlagDecision": {
+        "type": "string",
+        "enum": [
+          "garder",
+          "retirer"
+        ],
+        "title": "FlagDecision",
+        "description": "Moderation decision on a flagged voice."
+      },
+      "FlagReason": {
+        "type": "string",
+        "enum": [
+          "avis_partages",
+          "signalement"
+        ],
+        "title": "FlagReason",
+        "description": "Why a voice is flagged."
+      },
+      "FlagResolutionIn": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/FlagDecision"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "FlagResolutionIn",
+        "description": "Decision on a flagged voice: keep it, or remove it (audio deleted, never exported)."
+      },
+      "FlagStatus": {
+        "type": "string",
+        "enum": [
+          "ouvert",
+          "traite"
+        ],
+        "title": "FlagStatus",
+        "description": "State of a flagged voice."
+      },
+      "FlaggedRecordingOut": {
+        "properties": {
+          "recording": {
+            "$ref": "#/components/schemas/RecordingAdminOut"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FlagStatus"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/FlagReason"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "description": "avis_partages : en attente, au moins un oui et un non ; signalement : manuel."
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/RecordingFlagOut"
+            },
+            "type": "array",
+            "title": "Flags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recording",
+          "status",
+          "reasons",
+          "flags"
+        ],
+        "title": "FlaggedRecordingOut",
+        "description": "Flagged voice, with its reasons and the history of its flags."
+      },
       "Gender": {
         "type": "string",
         "enum": [
@@ -7388,6 +8037,38 @@
           "total"
         ],
         "title": "Page[ContributorAdminOut]"
+      },
+      "Page_FlaggedRecordingOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FlaggedRecordingOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Nombre total d'éléments, toutes pages confondues."
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset",
+            "default": 0
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit",
+            "default": 12
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "Page[FlaggedRecordingOut]"
       },
       "Page_PromptOut_": {
         "properties": {
@@ -8165,6 +8846,124 @@
         "title": "RecordingAdminOut",
         "description": "Enregistrement vu par le back-office."
       },
+      "RecordingFlagIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Reason",
+            "description": "Motif du signalement."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "RecordingFlagIn",
+        "description": "Manual flag on a voice by an administrator."
+      },
+      "RecordingFlagOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "source": {
+            "$ref": "#/components/schemas/FlagReason"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FlagStatus"
+          },
+          "createdByName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Createdbyname"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlagDecision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resolutionNote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolutionnote"
+          },
+          "resolvedByName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolvedbyname"
+          },
+          "resolvedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolvedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "source",
+          "reason",
+          "status",
+          "createdByName",
+          "createdAt",
+          "decision",
+          "resolutionNote",
+          "resolvedByName",
+          "resolvedAt"
+        ],
+        "title": "RecordingFlagOut",
+        "description": "A flag and, once resolved, the decision made."
+      },
       "RecordingReceipt": {
         "properties": {
           "id": {
@@ -8522,6 +9321,76 @@
         ],
         "title": "StatusChange",
         "description": "Changement de statut de publication."
+      },
+      "SuspicionReason": {
+        "type": "string",
+        "enum": [
+          "volume_journalier",
+          "taux_de_rejet",
+          "durees_identiques"
+        ],
+        "title": "SuspicionReason",
+        "description": "Why a contributor account looks suspicious, from the most to the least serious."
+      },
+      "SuspiciousContributorOut": {
+        "properties": {
+          "contributorId": {
+            "type": "string",
+            "title": "Contributorid"
+          },
+          "languageCode": {
+            "type": "string",
+            "title": "Languagecode"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/SuspicionReason",
+            "description": "Raison principale (la plus grave)."
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/SuspicionReason"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "recordings": {
+            "type": "integer",
+            "title": "Recordings",
+            "description": "Voix envoyées (hors voix retirées)."
+          },
+          "rejected": {
+            "type": "integer",
+            "title": "Rejected"
+          },
+          "rejectionRate": {
+            "type": "number",
+            "title": "Rejectionrate",
+            "description": "Part des voix rejetées, de 0 à 1."
+          },
+          "maxRecordingsPerDay": {
+            "type": "integer",
+            "title": "Maxrecordingsperday"
+          },
+          "sameDurationStreak": {
+            "type": "integer",
+            "title": "Samedurationstreak",
+            "description": "Plus longue série de voix de durée quasi identique."
+          }
+        },
+        "type": "object",
+        "required": [
+          "contributorId",
+          "languageCode",
+          "reason",
+          "reasons",
+          "recordings",
+          "rejected",
+          "rejectionRate",
+          "maxRecordingsPerDay",
+          "sameDurationStreak"
+        ],
+        "title": "SuspiciousContributorOut",
+        "description": "Contributor whose activity looks abnormal, with the figures that show it."
       },
       "SyncBatchResult": {
         "properties": {
@@ -8958,6 +9827,63 @@
         ],
         "title": "ValidationTaskOut",
         "description": "Enregistrement à écouter puis juger (oui / non)."
+      },
+      "ValidatorPairOut": {
+        "properties": {
+          "contributorA": {
+            "type": "string",
+            "title": "Contributora"
+          },
+          "contributorB": {
+            "type": "string",
+            "title": "Contributorb"
+          },
+          "languageCode": {
+            "type": "string",
+            "title": "Languagecode"
+          },
+          "votesAToB": {
+            "type": "integer",
+            "title": "Votesatob",
+            "description": "« Oui » donnés par A aux voix de B."
+          },
+          "votesBToA": {
+            "type": "integer",
+            "title": "Votesbtoa"
+          },
+          "shareAToB": {
+            "type": "number",
+            "title": "Shareatob",
+            "description": "Part des avis de A donnés aux voix de B, de 0 à 1."
+          },
+          "shareBToA": {
+            "type": "number",
+            "title": "Sharebtoa"
+          },
+          "crossedVotes": {
+            "type": "integer",
+            "title": "Crossedvotes"
+          },
+          "rate": {
+            "type": "number",
+            "title": "Rate",
+            "description": "Part des avis de A et B qui sont des « oui » croisés, de 0 à 1."
+          }
+        },
+        "type": "object",
+        "required": [
+          "contributorA",
+          "contributorB",
+          "languageCode",
+          "votesAToB",
+          "votesBToA",
+          "shareAToB",
+          "shareBToA",
+          "crossedVotes",
+          "rate"
+        ],
+        "title": "ValidatorPairOut",
+        "description": "Two contributors who mostly say \"yes\" to each other's voices."
       },
       "VerificationChannel": {
         "type": "string",
