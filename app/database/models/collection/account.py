@@ -20,6 +20,15 @@ class Account(TimestampMixin, Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     phone: Mapped[str | None] = mapped_column(String(20), unique=True)  # format international, ex. +224620000000
     email: Mapped[str | None] = mapped_column(String(254), unique=True)  # en minuscules
+    display_name: Mapped[str | None] = mapped_column(String(80))  # nom de la personne, saisi une fois
+    age_range: Mapped[str | None] = mapped_column(String(16))  # profil suivi par la personne sur tous ses téléphones
+    gender: Mapped[str | None] = mapped_column(String(16))
+    region: Mapped[str | None] = mapped_column(String(32))
+
+    @property
+    def profile_complete(self) -> bool:
+        """Vrai quand le nom, la tranche d'âge, le genre et la région sont connus."""
+        return bool(self.display_name and self.age_range and self.gender and self.region)
 
 
 class VerificationCode(Base):

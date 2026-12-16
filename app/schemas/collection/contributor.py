@@ -55,6 +55,10 @@ class ContributorOut(ORMModel):
     consent_given_at: datetime
     has_consent_audio: bool = False
     mode: ContributorMode = ContributorMode.SIMPLE
+    name: str | None = Field(default=None, description="Nom donné au compte Challenger, pour saluer la personne.")
+    profile_complete: bool = Field(
+        default=False, description="Vrai quand le compte a son nom, sa tranche d'âge, son genre et sa région."
+    )
     phone_masked: str | None = Field(default=None, description="Numéro du compte Challenger, masqué.")
     email_masked: str | None = Field(default=None, description="Email du compte Challenger, masquée.")
     created_at: datetime

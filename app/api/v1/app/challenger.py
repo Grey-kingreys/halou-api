@@ -2,17 +2,19 @@
 
 from fastapi import APIRouter, Depends, status
 
-from app.api.dependencies import CurrentContributor, DbSession
+from app.api.dependencies import CurrentChallengerContributor, CurrentContributor, DbSession
 from app.api.v1.app.contributors import _out
 from app.core.exceptions import error_responses
 from app.core.rate_limiting import rate_limit
 from app.schemas.collection.challenger import (
     ChallengerConfirmIn,
     ChallengerOut,
+    ChallengerProfileIn,
     ChallengerTargetIn,
     CodeRequestOut,
     PointsOut,
 )
+from app.schemas.collection.contributor import ContributorOut
 from app.services.collection.challenger_service import ChallengerService
 from app.services.collection.points_service import PointsService
 
@@ -51,7 +53,23 @@ async def confirm_challenger(payload: ChallengerConfirmIn, contributor: CurrentC
     service = ChallengerService(session)
     channel, target = service.normalize(payload.phone, payload.email)
     contributor, joined = await service.confirm(contributor, channel, target, payload.code)
-    return {"contributor": _out(contributor), "joined_existing_account": joined}
+    return {
+        "contributor": _out(contributor),
+        "joined_existing_account": joined,
+        "profile_complete": contributor.profile_complete,
+    }
+
+
+@router.put("/me/profile", response_model=ContributorOut, responses=error_responses(403, 422))
+async def save_challenger_profile(
+    payload: ChallengerProfileIn, contributor: CurrentChallengerContributor, session: DbSession
+) -> dict:
+    """Enregistre le nom, la tranche d'âge, le genre et la région du compte Challenger.
+
+    Le profil suit la personne sur ses autres téléphones. Les valeurs de `ageRange`, `gender` et `region` sont
+    celles de `GET /profile-options`. Un téléphone sans compte reçoit `compte_requis` (403).
+    """
+    return _out(await ChallengerService(session).save_profile(contributor, payload))
 
 
 @router.get("/me/points", response_model=PointsOut)
