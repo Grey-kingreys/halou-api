@@ -1334,6 +1334,93 @@
         ]
       }
     },
+    "/api/v1/me/profile": {
+      "put": {
+        "tags": [
+          "Application : Challenger"
+        ],
+        "summary": "Save Challenger Profile",
+        "description": "Enregistre le nom, la tranche d'âge, le genre et la région du compte Challenger.\n\nLe profil suit la personne sur ses autres téléphones. Les valeurs de `ageRange`, `gender` et `region` sont\ncelles de `GET /profile-options`. Un téléphone sans compte reçoit `compte_requis` (403).",
+        "operationId": "save_challenger_profile_api_v1_me_profile_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChallengerProfileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContributorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
     "/api/v1/me/points": {
       "get": {
         "tags": [
@@ -6324,15 +6411,53 @@
             "type": "boolean",
             "title": "Joinedexistingaccount",
             "description": "Vrai si ce téléphone a rejoint un compte qui existait déjà (ses points s'ajoutent à ceux du compte)."
+          },
+          "profileComplete": {
+            "type": "boolean",
+            "title": "Profilecomplete",
+            "description": "Vrai si le compte a déjà son nom, sa tranche d'âge, son genre et sa région (inutile de les redemander)."
           }
         },
         "type": "object",
         "required": [
           "contributor",
-          "joinedExistingAccount"
+          "joinedExistingAccount",
+          "profileComplete"
         ],
         "title": "ChallengerOut",
         "description": "Résultat de la confirmation : le profil, désormais en mode Challenger."
+      },
+      "ChallengerProfileIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "examples": [
+              "Mariama Diallo"
+            ]
+          },
+          "ageRange": {
+            "$ref": "#/components/schemas/AgeRange"
+          },
+          "gender": {
+            "$ref": "#/components/schemas/Gender"
+          },
+          "region": {
+            "$ref": "#/components/schemas/Region"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "ageRange",
+          "gender",
+          "region"
+        ],
+        "title": "ChallengerProfileIn",
+        "description": "Profil complet d'un compte Challenger : nom, tranche d'âge, genre et région."
       },
       "ChallengerTargetIn": {
         "properties": {
@@ -6529,6 +6654,24 @@
             "$ref": "#/components/schemas/ContributorMode",
             "default": "simple"
           },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Nom donné au compte Challenger, pour saluer la personne."
+          },
+          "profileComplete": {
+            "type": "boolean",
+            "title": "Profilecomplete",
+            "description": "Vrai quand le compte a son nom, sa tranche d'âge, son genre et sa région.",
+            "default": false
+          },
           "phoneMasked": {
             "anyOf": [
               {
@@ -6703,6 +6846,24 @@
           "mode": {
             "$ref": "#/components/schemas/ContributorMode",
             "default": "simple"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Nom donné au compte Challenger, pour saluer la personne."
+          },
+          "profileComplete": {
+            "type": "boolean",
+            "title": "Profilecomplete",
+            "description": "Vrai quand le compte a son nom, sa tranche d'âge, son genre et sa région.",
+            "default": false
           },
           "phoneMasked": {
             "anyOf": [

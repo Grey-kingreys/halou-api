@@ -27,6 +27,7 @@ from app.core.config import settings
 from app.core.constants import VerificationChannel
 from app.core.contact import mask_email, mask_phone, normalize_email, normalize_phone
 from app.core.exceptions import (
+    AccountRequiredError,
     ConflictError,
     ExpiredCodeError,
     IntegrationError,
@@ -37,8 +38,10 @@ from app.core.exceptions import (
 from app.core.logging import get_logger
 from app.core.mailer import send_email
 from app.database.base import as_utc, new_id, utcnow
+from app.database.models.collection.account import Account
 from app.database.models.collection.contributor import Contributor
 from app.database.repositories.collection.account_repository import AccountRepository, VerificationCodeRepository
+from app.schemas.collection.challenger import ChallengerProfileIn
 
 
 logger = get_logger(__name__)
@@ -160,6 +163,7 @@ class ChallengerService:
             joined = current is None
             contributor.account_id = existing.id
             contributor.account = existing
+            self._copy_demographics(existing, contributor)
             await self.session.flush()
             return joined
         if current is not None:
@@ -180,12 +184,37 @@ class ChallengerService:
                 raise
             contributor.account_id = account.id
             contributor.account = account
+            self._copy_demographics(account, contributor)
             await self.session.flush()
             return True
         contributor.account_id = account.id
         contributor.account = account
         await self.session.flush()
         return False
+
+    @staticmethod
+    def _copy_demographics(account: Account, contributor: Contributor) -> None:
+        """Le téléphone qui rejoint un compte prend son âge, son genre et sa région (quand le compte les a)."""
+        for field in ("age_range", "gender", "region"):
+            value = getattr(account, field)
+            if value:
+                setattr(contributor, field, value)
+
+    async def save_profile(self, contributor: Contributor, payload: ChallengerProfileIn) -> Contributor:
+        """Enregistre le profil sur le compte et copie âge, genre et région sur ce téléphone.
+
+        Les enregistrements gardent ainsi leurs données démographiques.
+        """
+        account = contributor.account
+        if account is None:  # garde-fou : la dépendance CurrentChallengerContributor l'exclut déjà
+            raise AccountRequiredError()
+        account.display_name = payload.name
+        for field in ("age_range", "gender", "region"):
+            value = str(getattr(payload, field))
+            setattr(account, field, value)
+            setattr(contributor, field, value)
+        await self.session.flush()
+        return contributor
 
     async def detach_on_withdrawal(self, contributor: Contributor) -> None:
         """Retrait du consentement : codes effacés, téléphone détaché, compte supprimé s'il n'a plus de téléphone."""
