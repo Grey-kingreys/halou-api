@@ -19,5 +19,6 @@ COPY --from=builder --chown=kumakaan:kumakaan /app /app
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 LOG_JSON=true
 USER kumakaan
 EXPOSE 8000
-# Migrations appliquées au démarrage, puis 3 workers Uvicorn sous Gunicorn (ajuster à 2 × cœurs + 1)
-CMD ["sh", "-c", "alembic upgrade head && gunicorn app.main:app -k uvicorn.workers.UvicornWorker -w ${WEB_CONCURRENCY:-3} -b 0.0.0.0:8000 --forwarded-allow-ips='*' --timeout 90 --access-logfile -"]
+# Au démarrage : migrations, puis rôles, langues et super-administrateur s'il n'en existe aucun (scripts/init_db.py,
+# idempotent), puis 3 workers Uvicorn sous Gunicorn (ajuster à 2 × cœurs + 1)
+CMD ["sh", "-c", "python scripts/init_db.py && gunicorn app.main:app -k uvicorn.workers.UvicornWorker -w ${WEB_CONCURRENCY:-3} -b 0.0.0.0:8000 --forwarded-allow-ips='*' --timeout 90 --access-logfile -"]

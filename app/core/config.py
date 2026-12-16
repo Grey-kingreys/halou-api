@@ -135,10 +135,15 @@ class Settings(BaseSettings):
                 return "postgresql+asyncpg://" + value[len(prefix) :]
         return value
 
-    def _database_password(self) -> str:
-        """Mot de passe réellement utilisé pour la base : celui de l'URL complète si elle est fournie."""
+    def _database_password(self) -> str | None:
+        """Mot de passe réellement utilisé pour la base : celui de l'URL complète si elle est fournie.
+
+        Returns:
+            Le mot de passe PostgreSQL, ou None pour une base sans mot de passe (SQLite).
+        """
         if self.DATABASE_URL_OVERRIDE:
-            return make_url(self.DATABASE_URL_OVERRIDE).password or ""
+            url = make_url(self.DATABASE_URL_OVERRIDE)
+            return (url.password or "") if url.get_backend_name() == "postgresql" else None
         return self.POSTGRES_PASSWORD
 
     @model_validator(mode="after")
@@ -161,7 +166,7 @@ class Settings(BaseSettings):
             elif len(self.SECRET_KEY) < 32:
                 weak.append("SECRET_KEY (moins de 32 caractères)")
             password = self._database_password()
-            if password in ("", "kumakaan") or "change-me" in password.lower():
+            if password is not None and (password in ("", "kumakaan") or "change-me" in password.lower()):
                 weak.append(
                     "DATABASE_URL_OVERRIDE (mot de passe)" if self.DATABASE_URL_OVERRIDE else "POSTGRES_PASSWORD"
                 )

@@ -54,3 +54,10 @@ def test_production_refuses_weak_password_inside_override() -> None:
 def test_production_still_checks_postgres_password_without_override() -> None:
     with pytest.raises(ValidationError, match="POSTGRES_PASSWORD"):
         build(ENVIRONMENT="production", DEBUG=False, SECRET_KEY=STRONG_KEY, DATABASE_URL_OVERRIDE="")
+
+
+def test_production_accepts_sqlite_override_without_password() -> None:
+    settings = build(
+        ENVIRONMENT="production", DEBUG=False, SECRET_KEY=STRONG_KEY, DATABASE_URL_OVERRIDE="sqlite+aiosqlite:///x.db"
+    )
+    assert settings.DATABASE_URL == "sqlite+aiosqlite:///x.db"

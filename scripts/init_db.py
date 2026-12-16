@@ -1,7 +1,9 @@
 """Ce fichier sert à initialiser la base : migrations, rôles, compte super-administrateur et les trois langues (avec l'audio de leur nom).
 
 Usage : `uv run python scripts/init_db.py` (idempotent : peut être relancé sans risque).
-Variables : ADMIN_EMAIL, ADMIN_PASSWORD (obligatoire hors développement), ADMIN_NAME.
+Lancé automatiquement à chaque démarrage du conteneur (docker/Dockerfile.api), avant le serveur.
+Variables : ADMIN_EMAIL, ADMIN_PASSWORD (obligatoire hors développement tant qu'aucun super-administrateur n'existe),
+ADMIN_NAME. Dès qu'un super-administrateur existe, aucun compte n'est créé ni modifié.
 """
 
 import asyncio
@@ -15,10 +17,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from alembic import command
 from alembic.config import Config
+from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.constants import RoleName
 from app.core.security import hash_password
+from app.database.models.common.user import User
 from app.database.repositories.collection.language_repository import LanguageRepository
 from app.database.repositories.common.user_repository import RoleRepository, UserRepository
 from app.database.session import dispose_engine, session_scope
@@ -82,17 +86,27 @@ async def ensure_roles_and_admin() -> None:
             source = NAME_AUDIO_DIR / f"{language['code']}.mp3"
             if existing.name_audio_url is None and source.exists():
                 target = settings.MEDIA_ROOT / "languages" / language["code"]
-                target.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(source, target / "name.mp3")
+                try:
+                    target.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(source, target / "name.mp3")
+                except OSError as error:
+                    # A media volume not writable must not block startup: the audio can be uploaded later
+                    print(
+                        f"Audio du nom de la langue {language['code']} non copié ({error}) : vérifier le volume média."
+                    )
+                    continue
                 await languages.update(
                     existing, name_audio_url=f"{settings.MEDIA_URL}/languages/{language['code']}/name.mp3"
                 )
         users = UserRepository(session)
+        admin_role = await roles.get_by_name(RoleName.SUPER_ADMIN)
+        assert admin_role is not None
+        has_super_admin = (
+            await session.execute(select(User.id).where(User.role_id == admin_role.id).limit(1))
+        ).first() is not None
         email = os.environ.get("ADMIN_EMAIL", "admin@kumakaan.gn").lower()
-        if await users.get_by_email(email) is None:
+        if not has_super_admin and await users.get_by_email(email) is None:
             password = admin_password(os.environ.get("ADMIN_PASSWORD"))
-            admin_role = await roles.get_by_name(RoleName.SUPER_ADMIN)
-            assert admin_role is not None
             await users.create(
                 email=email,
                 full_name=os.environ.get("ADMIN_NAME", "Administrateur Koumakaan"),
