@@ -8,7 +8,7 @@ from httpx import AsyncClient
 
 from app.database import models as m
 from app.database.session import session_scope
-from tests.conftest import make_wav
+from tests.conftest import make_wav, register_challenger, register_device
 
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
@@ -53,6 +53,22 @@ async def test_image_prompt_is_published_without_audio_but_not_without_image(
     tasks = (await client.get("/api/v1/tasks?languageCode=sus", headers=device)).json()
     sent = next(task for task in tasks if task["id"] == prompt_id)
     assert sent["audioUrl"] is None and sent["imageUrl"].startswith("/media/prompts/sus/")
+    # The texts of a picture would give the answer away: kept for the back office, never sent to a phone.
+    assert published.json()["textFr"] == "Que vois-tu au marché ?"
+    assert sent["textFr"] is None and sent["textNative"] is None
+    data = {
+        "id": str(uuid.uuid4()),
+        "promptId": prompt_id,
+        "durationMs": "1500",
+        "recordedAt": datetime.now(UTC).isoformat(),
+    }
+    voice = {"file": ("voix.wav", make_wav(), "audio/wav")}
+    speaker = await register_device(client, "sus")
+    assert (await client.post("/api/v1/recordings", headers=speaker, data=data, files=voice)).status_code == 201
+    listener = await register_challenger(client, "sus")
+    to_judge = (await client.get("/api/v1/validation-tasks", headers=listener)).json()
+    judged = next(task["prompt"] for task in to_judge if task["id"] == data["id"])
+    assert judged["id"] == prompt_id and judged["textFr"] is None and judged["textNative"] is None
 
 
 async def test_other_prompts_are_published_without_audio_but_not_without_text(

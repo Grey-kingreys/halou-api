@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from app.core.constants import ContentStatus, PromptKind
 from app.schemas.common.base import InputModel, ORMModel
@@ -23,8 +23,8 @@ ThemeCode = Literal[
 ]
 
 
-class TaskOut(ORMModel):
-    """Consigne envoyée au téléphone : une action, une voix, éventuellement une image."""
+class PromptBase(ORMModel):
+    """Champs d'une consigne communs au téléphone et au back-office."""
 
     id: str
     language_code: str
@@ -37,10 +37,25 @@ class TaskOut(ORMModel):
     word_fr: str | None = Field(default=None, description="Mot français caché derrière l'image (consignes image).")
     sentence_fr: str | None = Field(default=None, description="Phrase française qui décrit l'image.")
     text_native: str | None = Field(description="Texte dans la langue : ce qu'il faut dire quand il n'y a pas d'audio.")
-    text_fr: str | None = Field(description="Même texte en français. Pour une image, ne jamais l'afficher.")
+    text_fr: str | None = Field(description="Même texte en français.")
 
 
-class PromptOut(TaskOut):
+class TaskOut(PromptBase):
+    """Consigne envoyée au téléphone : une action, une voix, éventuellement une image.
+
+    Pour une image, `textNative` et `textFr` sont toujours `null` : ils diraient la réponse attendue.
+    """
+
+    @model_validator(mode="after")
+    def _hide_image_texts(self) -> "TaskOut":
+        """Retire les textes d'une consigne image."""
+        if self.kind == PromptKind.DESCRIBE_IMAGE:
+            self.text_native = None
+            self.text_fr = None
+        return self
+
+
+class PromptOut(PromptBase):
     """Consigne vue par le back-office."""
 
     target_recordings: int = Field(description="Objectif : nombre de voix validées visées pour cette consigne.")

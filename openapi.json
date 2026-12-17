@@ -12057,7 +12057,7 @@
               }
             ],
             "title": "Textfr",
-            "description": "Même texte en français. Pour une image, ne jamais l'afficher."
+            "description": "Même texte en français."
           },
           "targetRecordings": {
             "type": "integer",
@@ -13731,7 +13731,7 @@
               }
             ],
             "title": "Textfr",
-            "description": "Même texte en français. Pour une image, ne jamais l'afficher."
+            "description": "Même texte en français."
           }
         },
         "type": "object",
@@ -13745,7 +13745,7 @@
           "textFr"
         ],
         "title": "TaskOut",
-        "description": "Consigne envoyée au téléphone : une action, une voix, éventuellement une image."
+        "description": "Consigne envoyée au téléphone : une action, une voix, éventuellement une image.\n\nPour une image, `textNative` et `textFr` sont toujours `null` : ils diraient la réponse attendue."
       },
       "TokenResponse": {
         "properties": {
