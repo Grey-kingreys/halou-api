@@ -8,13 +8,15 @@ from httpx import AsyncClient
 
 from app.database import models as m
 from app.database.session import session_scope
-from tests.conftest import make_wav
+from tests.conftest import make_wav, register_challenger, register_device
 
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 
 
-async def test_prompt_cannot_be_published_without_voice(client: AsyncClient, linguist_headers: dict) -> None:
+async def test_image_prompt_is_published_without_audio_but_not_without_image(
+    client: AsyncClient, linguist_headers: dict, device: dict
+) -> None:
     created = await client.post(
         "/api/v1/admin/prompts",
         headers=linguist_headers,
@@ -26,11 +28,7 @@ async def test_prompt_cannot_be_published_without_voice(client: AsyncClient, lin
         f"/api/v1/admin/prompts/{prompt_id}/status", headers=linguist_headers, json={"status": "Publié"}
     )
     assert refused.status_code == 422
-    assert set(refused.json()["error"]["details"]["missing"]) == {"audioUrl", "imageUrl"}
-    files = {"file": ("consigne.wav", make_wav(), "audio/wav")}
-    assert (
-        await client.put(f"/api/v1/admin/prompts/{prompt_id}/audio", headers=linguist_headers, files=files)
-    ).status_code == 200
+    assert refused.json()["error"]["details"]["missing"] == ["imageUrl"]
     image = {"file": ("marche.png", PNG, "image/png")}
     assert (
         await client.put(f"/api/v1/admin/prompts/{prompt_id}/image", headers=linguist_headers, files=image)
@@ -51,7 +49,55 @@ async def test_prompt_cannot_be_published_without_voice(client: AsyncClient, lin
     await client.patch(f"/api/v1/admin/prompts/{prompt_id}", headers=linguist_headers, json=labelled)
     published = await client.post(publish, headers=linguist_headers, json={"status": "Publié"})
     assert published.status_code == 200 and published.json()["sentenceFr"] == labelled["sentenceFr"]
-    assert published.status_code == 200 and published.json()["audioUrl"].startswith("/media/prompts/sus/")
+    assert published.json()["audioUrl"] is None
+    tasks = (await client.get("/api/v1/tasks?languageCode=sus", headers=device)).json()
+    sent = next(task for task in tasks if task["id"] == prompt_id)
+    assert sent["audioUrl"] is None and sent["imageUrl"].startswith("/media/prompts/sus/")
+    # The texts of a picture would give the answer away: kept for the back office, never sent to a phone.
+    assert published.json()["textFr"] == "Que vois-tu au marché ?"
+    assert sent["textFr"] is None and sent["textNative"] is None
+    data = {
+        "id": str(uuid.uuid4()),
+        "promptId": prompt_id,
+        "durationMs": "1500",
+        "recordedAt": datetime.now(UTC).isoformat(),
+    }
+    voice = {"file": ("voix.wav", make_wav(), "audio/wav")}
+    speaker = await register_device(client, "sus")
+    assert (await client.post("/api/v1/recordings", headers=speaker, data=data, files=voice)).status_code == 201
+    listener = await register_challenger(client, "sus")
+    to_judge = (await client.get("/api/v1/validation-tasks", headers=listener)).json()
+    judged = next(task["prompt"] for task in to_judge if task["id"] == data["id"])
+    assert judged["id"] == prompt_id and judged["textFr"] is None and judged["textNative"] is None
+
+
+async def test_other_prompts_are_published_without_audio_but_not_without_text(
+    client: AsyncClient, linguist_headers: dict, device: dict
+) -> None:
+    published_ids = {}
+    for kind, field in (("ecouter_repeter", "textNative"), ("repondre_question", "textFr"), ("parole_libre", "textFr")):
+        created = await client.post(
+            "/api/v1/admin/prompts",
+            headers=linguist_headers,
+            json={"languageCode": "sus", "kind": kind, "theme": "commerce", "textFr": "  "},
+        )
+        prompt = f"/api/v1/admin/prompts/{created.json()['id']}"
+        # An audio alone does not replace the text.
+        files = {"file": ("consigne.wav", make_wav(), "audio/wav")}
+        if kind == "parole_libre":
+            assert (await client.put(f"{prompt}/audio", headers=linguist_headers, files=files)).status_code == 200
+        refused = await client.post(f"{prompt}/status", headers=linguist_headers, json={"status": "Publié"})
+        assert refused.status_code == 422
+        assert refused.json()["error"]["details"]["missing"] == ["textFr"]
+        await client.patch(prompt, headers=linguist_headers, json={field: "Au marché"})
+        published = await client.post(f"{prompt}/status", headers=linguist_headers, json={"status": "Publié"})
+        assert published.status_code == 200
+        assert (published.json()["audioUrl"] is None) == (kind != "parole_libre")
+        published_ids[created.json()["id"]] = field
+    # The phone receives the text it must show.
+    tasks = (await client.get("/api/v1/tasks?languageCode=sus", headers=device)).json()
+    sent = {task["id"]: task for task in tasks}
+    assert all(sent[prompt_id][field] == "Au marché" for prompt_id, field in published_ids.items())
 
 
 async def test_voice_guide_upload_fills_pack(client: AsyncClient, linguist_headers: dict) -> None:

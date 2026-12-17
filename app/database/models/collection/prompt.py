@@ -17,7 +17,8 @@ class Prompt(TimestampMixin, Base):
     language_code: Mapped[str] = mapped_column(ForeignKey("languages.code"), index=True)
     kind: Mapped[str] = mapped_column(String(32), index=True)
     theme: Mapped[str] = mapped_column(String(32), index=True)
-    audio_url: Mapped[str | None] = mapped_column(String(500))  # consigne dite à voix haute (obligatoire pour publier)
+    # Spoken instruction, optional: without it, the voice guide `consigne_mission` of the language is played instead.
+    audio_url: Mapped[str | None] = mapped_column(String(500))
     image_url: Mapped[str | None] = mapped_column(String(500))  # obligatoire pour « décrire une image »
     text_native: Mapped[str | None] = mapped_column(Text)  # phrase dans la langue (pour les linguistes, jamais exigée)
     text_fr: Mapped[str | None] = mapped_column(Text)  # traduction française

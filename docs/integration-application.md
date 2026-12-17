@@ -39,7 +39,8 @@ Le nom de chaque langue est dit par un audio obligatoire (`nameAudioUrl`, aussi 
    données : l'application peut les garder, la voix y est liée par `promptId`. L'objectif d'une consigne se compte en
    voix **validées** (`validatedCount` côté back-office), pas en voix reçues : une consigne dont l'objectif est
    atteint passe en dernier dans la liste.
-2. Pour chaque consigne : jouer l'audio → gros bouton micro → réécouter → « envoyer » ou « recommencer ».
+2. Pour chaque consigne : jouer un seul son, l'audio ou, s'il est `null`, le guide vocal `consigne_mission` de la langue
+   (sans image ni audio, afficher `textNative` ou `textFr`) → gros bouton micro → réécouter → « envoyer » ou « recommencer ».
 3. Créer **l'identifiant sur le téléphone** (UUID v4) et mettre l'enregistrement en file locale.
 4. Dès que le réseau revient, envoyer la file :
 
