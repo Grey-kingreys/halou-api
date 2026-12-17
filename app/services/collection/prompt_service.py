@@ -62,7 +62,7 @@ class PromptService:
         return prompt
 
     async def change_status(self, prompt_id: str, status: ContentStatus, user: AuthenticatedUser) -> Prompt:
-        """Publie, dépublie ou archive. Une consigne ne part sur les téléphones que si elle peut être entendue."""
+        """Publie, dépublie ou archive. Une consigne ne part sur les téléphones qu'avec son contenu (image ou texte)."""
         prompt = await self.prompts.get_or_404(prompt_id)
         current = ContentStatus(prompt.status)
         if status == current:
@@ -73,15 +73,17 @@ class PromptService:
                 details={"allowed": sorted(CONTENT_TRANSITIONS[current])},
             )
         if status == ContentStatus.PUBLISHED:
-            missing = []
-            if not prompt.audio_url:
-                missing.append("audioUrl")
-            if prompt.kind == PromptKind.DESCRIBE_IMAGE and not prompt.image_url:
-                missing.append("imageUrl")
-            if missing:
+            # The audio is never required: the spoken instruction is the voice guide of the language
+            # (consigne_mission). Something must be shown though: the picture, or a text for the other kinds.
+            texts = (prompt.text_native, prompt.text_fr)
+            if prompt.kind != PromptKind.DESCRIBE_IMAGE and not any(text and text.strip() for text in texts):
                 raise ValidationError(
-                    "Une consigne doit pouvoir être entendue (et vue) avant d'être publiée.",
-                    details={"missing": missing},
+                    "Cette consigne doit avoir un texte (dans la langue ou en français) avant d'être publiée.",
+                    details={"missing": ["textFr"]},
+                )
+            if prompt.kind == PromptKind.DESCRIBE_IMAGE and not prompt.image_url:
+                raise ValidationError(
+                    "Une consigne image doit avoir son image avant d'être publiée.", details={"missing": ["imageUrl"]}
                 )
             if prompt.kind == PromptKind.DESCRIBE_IMAGE:
                 missing = [

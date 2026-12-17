@@ -30,17 +30,19 @@ class TaskOut(ORMModel):
     language_code: str
     kind: PromptKind
     theme: str
-    audio_url: str | None = Field(description="Consigne dite à voix haute.")
+    audio_url: str | None = Field(
+        description="Consigne dite à voix haute, jouée seule. Null : jouer seul le guide `consigne_mission` de la langue."
+    )
     image_url: str | None = None
     word_fr: str | None = Field(default=None, description="Mot français caché derrière l'image (consignes image).")
     sentence_fr: str | None = Field(default=None, description="Phrase française qui décrit l'image.")
+    text_native: str | None = Field(description="Texte dans la langue : ce qu'il faut dire quand il n'y a pas d'audio.")
+    text_fr: str | None = Field(description="Même texte en français. Pour une image, ne jamais l'afficher.")
 
 
 class PromptOut(TaskOut):
     """Consigne vue par le back-office."""
 
-    text_native: str | None
-    text_fr: str | None
     target_recordings: int = Field(description="Objectif : nombre de voix validées visées pour cette consigne.")
     recordings_count: int = Field(description="Voix reçues (validées, en attente ou rejetées).")
     validated_count: int = Field(

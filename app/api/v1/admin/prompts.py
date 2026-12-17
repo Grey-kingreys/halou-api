@@ -42,7 +42,7 @@ async def list_prompts(
 
 @router.post("", response_model=PromptOut, status_code=status.HTTP_201_CREATED, responses=error_responses(404))
 async def create_prompt(payload: PromptCreate, user: Writer, session: DbSession) -> object:
-    """Crée une consigne en brouillon ; téléverser ensuite son audio (et son image pour « décrire une image »)."""
+    """Crée une consigne en brouillon ; téléverser ensuite son image pour « décrire une image » (audio facultatif)."""
     return await PromptService(session).create(payload, user)
 
 
@@ -62,7 +62,7 @@ async def update_prompt(prompt_id: str, payload: PromptUpdate, user: Writer, ses
 async def upload_prompt_audio(
     prompt_id: str, user: Writer, session: DbSession, file: Annotated[UploadFile, File()]
 ) -> object:
-    """Téléverse la consigne dite à voix haute (obligatoire pour publier)."""
+    """Téléverse la consigne dite à voix haute (facultative : sans elle, le guide de la langue est joué)."""
     return await PromptService(session).attach_media(prompt_id, file, "audio", user)
 
 

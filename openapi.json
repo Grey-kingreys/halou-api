@@ -4014,7 +4014,7 @@
           "Administration : Consignes"
         ],
         "summary": "Create Prompt",
-        "description": "Crée une consigne en brouillon ; téléverser ensuite son audio (et son image pour « décrire une image »).",
+        "description": "Crée une consigne en brouillon ; téléverser ensuite son image pour « décrire une image » (audio facultatif).",
         "operationId": "create_prompt_api_v1_admin_prompts_post",
         "security": [
           {
@@ -4414,7 +4414,7 @@
           "Administration : Consignes"
         ],
         "summary": "Upload Prompt Audio",
-        "description": "Téléverse la consigne dite à voix haute (obligatoire pour publier).",
+        "description": "Téléverse la consigne dite à voix haute (facultative : sans elle, le guide de la langue est joué).",
         "operationId": "upload_prompt_audio_api_v1_admin_prompts__prompt_id__audio_put",
         "security": [
           {
@@ -11998,7 +11998,7 @@
               }
             ],
             "title": "Audiourl",
-            "description": "Consigne dite à voix haute."
+            "description": "Consigne dite à voix haute, jouée seule. Null : jouer seul le guide `consigne_mission` de la langue."
           },
           "imageUrl": {
             "anyOf": [
@@ -12044,7 +12044,8 @@
                 "type": "null"
               }
             ],
-            "title": "Textnative"
+            "title": "Textnative",
+            "description": "Texte dans la langue : ce qu'il faut dire quand il n'y a pas d'audio."
           },
           "textFr": {
             "anyOf": [
@@ -12055,7 +12056,8 @@
                 "type": "null"
               }
             ],
-            "title": "Textfr"
+            "title": "Textfr",
+            "description": "Même texte en français. Pour une image, ne jamais l'afficher."
           },
           "targetRecordings": {
             "type": "integer",
@@ -13670,7 +13672,7 @@
               }
             ],
             "title": "Audiourl",
-            "description": "Consigne dite à voix haute."
+            "description": "Consigne dite à voix haute, jouée seule. Null : jouer seul le guide `consigne_mission` de la langue."
           },
           "imageUrl": {
             "anyOf": [
@@ -13706,6 +13708,30 @@
             ],
             "title": "Sentencefr",
             "description": "Phrase française qui décrit l'image."
+          },
+          "textNative": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Textnative",
+            "description": "Texte dans la langue : ce qu'il faut dire quand il n'y a pas d'audio."
+          },
+          "textFr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Textfr",
+            "description": "Même texte en français. Pour une image, ne jamais l'afficher."
           }
         },
         "type": "object",
@@ -13714,7 +13740,9 @@
           "languageCode",
           "kind",
           "theme",
-          "audioUrl"
+          "audioUrl",
+          "textNative",
+          "textFr"
         ],
         "title": "TaskOut",
         "description": "Consigne envoyée au téléphone : une action, une voix, éventuellement une image."
