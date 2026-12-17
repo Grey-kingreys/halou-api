@@ -6,7 +6,7 @@ from typing import Any
 
 from sqlalchemy import Select, case, func, or_, select, update
 
-from app.core.constants import ContributorMode, RecordingStatus, Vote
+from app.core.constants import MISSION_FREED_BY, ContributorMode, RecordingStatus, Vote
 from app.database.models.collection.contributor import Contributor
 from app.database.models.collection.prompt import Prompt
 from app.database.models.collection.recording import Recording, Validation
@@ -32,10 +32,17 @@ class RecordingRepository(BaseRepository[Recording]):
         return list((await self.session.execute(stmt)).scalars().all())
 
     async def prompt_done_by_person(self, contributor: Contributor, prompt_id: str) -> bool:
-        """Vrai si cette personne (son compte et tous ses téléphones, ou son téléphone) a déjà enregistré cette consigne."""
+        """Vrai si cette personne (son compte et tous ses téléphones, ou son téléphone) a déjà enregistré cette consigne.
+
+        Une voix rejetée par les votes ou retirée par un modérateur ne compte pas : la personne peut refaire la mission.
+        """
         stmt = (
             select(Recording.id)
-            .where(Recording.prompt_id == prompt_id, same_person(Recording.contributor_id, contributor))
+            .where(
+                Recording.prompt_id == prompt_id,
+                same_person(Recording.contributor_id, contributor),
+                Recording.status.not_in(MISSION_FREED_BY),
+            )
             .limit(1)
         )
         return (await self.session.execute(stmt)).first() is not None

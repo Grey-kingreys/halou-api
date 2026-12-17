@@ -166,3 +166,22 @@ async def test_pending_points_become_confirmed_once_the_voice_is_decided(
     await client.patch(f"/api/v1/admin/recordings/{recording_id}", headers=admin_headers, json={"status": "valide"})
     data = await points(client, account)
     assert data["pendingPoints"] == 0 and data["confirmedPoints"] == settings.POINTS_PER_LISTENING
+
+
+async def test_a_rejected_or_removed_voice_frees_the_mission_again(client: AsyncClient, seeded: None) -> None:
+    person = await register_challenger(client)
+    other = await second_device(client, person)
+    rejected = await send_voice(client, person, PROMPT_A)
+    removed = await send_voice(client, other, PROMPT_B)
+    assert PROMPT_A not in await task_ids(client, person) and PROMPT_B not in await task_ids(client, other)
+
+    async with session_scope() as session:
+        (await session.get(m.Recording, rejected)).status = "rejete"  # refused by the votes
+        (await session.get(m.Recording, removed)).status = "retire"  # removed by a moderator
+
+    # Both missions come back for the whole account, and a new voice is accepted.
+    assert {PROMPT_A, PROMPT_B} <= set(await task_ids(client, other))
+    assert (await upload(client, other, PROMPT_A)).status_code == 201
+    assert (await upload(client, person, PROMPT_B)).status_code == 201
+    # Once a new voice is waiting, the mission is done again.
+    assert (await upload(client, person, PROMPT_A)).json()["error"]["code"] == "mission_deja_faite"
