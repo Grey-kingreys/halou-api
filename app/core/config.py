@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     LOGIN_LOCK_MINUTES: int = 15
     LOGIN_FAILURE_WINDOW_MINUTES: int = 15  # au-delà, les échecs précédents sont oubliés
     RATE_LIMIT_PER_MINUTE: int = 120
+    RATE_LIMIT_IP_CEILING_PER_MINUTE: int = 600  # all credentialed requests of one IP (many phones behind one IP)
     DEVICE_REGISTRATION_LIMIT_PER_HOUR: int = 10  # par adresse IP (un cybercafé, une école : plusieurs téléphones)
 
     # --- PostgreSQL --------------------------------------------------------
