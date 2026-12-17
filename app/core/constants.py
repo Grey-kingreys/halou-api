@@ -149,6 +149,10 @@ class RecordingStatus(StrEnum):
     WITHDRAWN = "retire"  # le contributeur a retiré son consentement : audio supprimé
 
 
+# A recording with one of these statuses no longer counts as "mission done": the person may record it again.
+MISSION_FREED_BY = (RecordingStatus.REJECTED, RecordingStatus.WITHDRAWN)
+
+
 class Vote(StrEnum):
     """Avis d'un auditeur : « oui, c'est bien dit » / « non »."""
 

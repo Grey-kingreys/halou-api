@@ -91,7 +91,7 @@ async def get_leaderboard(
 ) -> dict:
     """Classement des Challengers par points confirmés : les 10 premiers et votre place.
 
-    Seuls les comptes avec des points sur la période apparaissent. Les noms sont raccourcis (« Mariama D. »).
+    Tous les comptes Challenger sont classés, y compris avec 0 point. Les noms sont raccourcis (« Mariama D. »).
     Un téléphone sans compte reçoit `compte_requis` (403).
     """
     return await PointsService(session).leaderboard(contributor, period)

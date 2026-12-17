@@ -19,6 +19,7 @@ from app.core.constants import AuditAction, RecordingStatus, SyncResult, Vote
 from app.core.exceptions import (
     AccountRequiredError,
     ConflictError,
+    MissionAlreadyDoneError,
     NotFoundError,
     PermissionDeniedError,
     ValidationError,
@@ -83,6 +84,9 @@ class RecordingService:
                 raise ConflictError("Cet identifiant d'enregistrement est déjà utilisé.", details={"id": recording_id})
             RECORDINGS_TOTAL.labels(existing.language_code, SyncResult.ALREADY_RECEIVED).inc()
             return existing, SyncResult.ALREADY_RECEIVED
+
+        if await self.recordings.prompt_done_by_person(contributor, _check_uuid(prompt_id, "promptId")):
+            raise MissionAlreadyDoneError(details={"field": "promptId"})
 
         # Every voice belongs to a prompt: the French word and sentence come from it by join (dataset labels).
         prompt = await PromptRepository(self.session).get(_check_uuid(prompt_id, "promptId"))
@@ -156,7 +160,7 @@ class RecordingService:
             raise ValidationError("On n'écoute que des voix de sa propre langue.", details={"field": "languageCode"})
         return await self.recordings.validation_tasks(
             language_code=contributor.language_code,
-            contributor_id=contributor.id,
+            contributor=contributor,
             limit=min(limit, settings.TASKS_BATCH_MAX),
         )
 
@@ -189,12 +193,14 @@ class RecordingService:
         recording = await self.recordings.get(item.recording_id)
         if recording is None:
             return SyncResult.REFUSED, "enregistrement_introuvable"
-        if recording.contributor_id == contributor.id:
+        if recording.contributor_id == contributor.id or await self._recorded_by_person(contributor, recording):
             return SyncResult.REFUSED, "propre_enregistrement"
         if recording.language_code != contributor.language_code:
             return SyncResult.REFUSED, "autre_langue"
         if await self.validations.get_by_listener(recording.id, contributor.id) is not None:
             return SyncResult.ALREADY_RECEIVED, "deja_ecoute"
+        if await self.validations.judged_by_person(contributor, recording.id):
+            return SyncResult.REFUSED, "deja_juge"  # another phone of the same account already judged this voice
         if recording.status == RecordingStatus.WITHDRAWN:
             return SyncResult.REFUSED, "enregistrement_retire"
         try:
@@ -218,6 +224,13 @@ class RecordingService:
         if recording.status == RecordingStatus.VALIDATED and not was_validated:
             await PointsService(self.session).award_for_validated(recording)
         return SyncResult.ACCEPTED, None
+
+    async def _recorded_by_person(self, contributor: Contributor, recording: Recording) -> bool:
+        """True when the voice was recorded by another phone of the same Challenger account."""
+        if not contributor.account_id:
+            return False
+        author = await self.session.get(Contributor, recording.contributor_id)
+        return author is not None and author.account_id == contributor.account_id
 
     @staticmethod
     def _apply_consensus(recording: Recording) -> None:

@@ -34,7 +34,7 @@ class PromptService:
         """Prochaines consignes à enregistrer, à garder sur le téléphone pour travailler hors connexion."""
         return await self.prompts.next_tasks(
             language_code=language_code or contributor.language_code,
-            contributor_id=contributor.id,
+            contributor=contributor,
             limit=min(limit, settings.TASKS_BATCH_MAX),
         )
 

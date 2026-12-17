@@ -5,10 +5,12 @@ from typing import Any
 
 from sqlalchemy import Select, func, or_, select
 
-from app.core.constants import ContentStatus
+from app.core.constants import MISSION_FREED_BY, ContentStatus
+from app.database.models.collection.contributor import Contributor
 from app.database.models.collection.prompt import Prompt
 from app.database.models.collection.recording import Recording
 from app.database.repositories.base import BaseRepository
+from app.database.repositories.collection.person import same_person
 
 
 class PromptRepository(BaseRepository[Prompt]):
@@ -49,14 +51,17 @@ class PromptRepository(BaseRepository[Prompt]):
             )
         return stmt.order_by(Prompt.created_at.desc())
 
-    async def next_tasks(self, *, language_code: str, contributor_id: str, limit: int) -> Sequence[Prompt]:
-        """Consignes publiées à enregistrer : jamais deux fois par la même personne, les moins fournies d'abord.
+    async def next_tasks(self, *, language_code: str, contributor: Contributor, limit: int) -> Sequence[Prompt]:
+        """Consignes publiées à enregistrer : jamais deux fois par la même personne (le compte et tous ses téléphones), les moins fournies d'abord.
 
         L'objectif se compte en voix validées (D45) : une consigne dont l'objectif est atteint reste proposée en
         dernier recours (plus de voix = mieux). Une voix reçue mais pas encore validée ne compte pas.
         """
+        # A voice rejected by the votes or removed by a moderator frees the mission again: the person may retry.
         already = select(Recording.prompt_id).where(
-            Recording.contributor_id == contributor_id, Recording.prompt_id.is_not(None)
+            same_person(Recording.contributor_id, contributor),
+            Recording.prompt_id.is_not(None),
+            Recording.status.not_in(MISSION_FREED_BY),
         )
         stmt = (
             select(Prompt)

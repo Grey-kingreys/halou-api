@@ -79,13 +79,16 @@ async def test_ranking_order_names_and_is_me(client: AsyncClient, seeded: None) 
         (1, 30, False),
         (2, 20, True),
         (3, 10, False),
+        (4, 0, False),  # an account without point is on the board too
     ]
     assert data["entries"][0]["name"] == "Mariama D."
     assert data["entries"][1]["name"] == "Ibrahima"
     assert data["entries"][2]["name"].startswith("Contributeur ")
     assert data["me"] == {"rank": 2, "name": "Ibrahima", "points": 20}
     assert set(data["entries"][0]) == {"rank", "name", "points", "isMe"}
-    assert (await board(client, nobody))["me"] is None
+    # Everyone is on the board: the account without point comes last, and `me` is always filled (0 point).
+    assert [(e["name"], e["points"], e["rank"]) for e in data["entries"]][-1] == ("Zéro P.", 0, 4)
+    assert (await board(client, nobody))["me"] == {"rank": 4, "name": "Zéro P.", "points": 0}
 
 
 async def test_ties_share_the_rank_and_earliest_comes_first(client: AsyncClient, seeded: None) -> None:
@@ -113,8 +116,9 @@ async def test_week_only_counts_since_monday_and_all_counts_everything(client: A
     await give(client, old, 50, last_week)
     await give(client, recent, 10)
     week = await board(client, recent)
-    assert [e["name"] for e in week["entries"]] == ["Récent C."]
-    assert (await board(client, old, "week"))["me"] is None
+    # Changed behaviour: `me` used to be null without point in the period, it is now always given (0 point).
+    assert (await board(client, old, "week"))["me"] == {"rank": 2, "name": "Vieux C.", "points": 0}
+    assert [(e["name"], e["points"]) for e in week["entries"]] == [("Récent C.", 10), ("Vieux C.", 0)]
     everything = await board(client, recent, "all")
     assert everything["period"] == "all"
     assert [(e["name"], e["points"]) for e in everything["entries"]] == [("Vieux C.", 50), ("Récent C.", 10)]
@@ -169,3 +173,29 @@ async def test_spending_points_on_a_reward_does_not_lower_the_rank(client: Async
     data = await board(client, spender, "all")
     assert [(e["name"], e["points"]) for e in data["entries"]] == [("Aissatou B.", 30), ("Mamadou S.", 20)]
     assert data["me"]["rank"] == 1
+
+
+async def test_zero_point_accounts_are_ranked_by_creation_date_and_share_the_rank(
+    client: AsyncClient, seeded: None
+) -> None:
+    scorer, _ = await challenger(client, "Premier Score")
+    _older, older_id = await challenger(client, "Ancien Zero")
+    newer, newer_id = await challenger(client, "Nouveau Zero")
+    async with session_scope() as s:
+        (await s.get(m.Account, older_id)).created_at = datetime(2026, 1, 1, tzinfo=UTC)
+        (await s.get(m.Account, newer_id)).created_at = datetime(2026, 6, 1, tzinfo=UTC)
+    await give(client, scorer, 5)
+    data = await board(client, newer)
+    assert [(e["rank"], e["name"], e["points"]) for e in data["entries"]] == [
+        (1, "Premier S.", 5),
+        (2, "Ancien Z.", 0),
+        (2, "Nouveau Z.", 0),  # competition ranking: ties share the rank
+    ]
+    assert data["me"] == {"rank": 2, "name": "Nouveau Z.", "points": 0}
+
+
+async def test_account_without_any_device_is_not_on_the_board(client: AsyncClient, seeded: None) -> None:
+    caller, _ = await challenger(client, "Seul Visible")
+    async with session_scope() as s:
+        s.add(m.Account(email="orphan@test.gn", display_name="Sans Telephone"))
+    assert [e["name"] for e in (await board(client, caller))["entries"]] == ["Seul V."]

@@ -48,6 +48,16 @@ class RedemptionRepository(BaseRepository[Redemption]):
             return stmt.order_by(Redemption.created_at, Redemption.id)
         return stmt.order_by(Redemption.created_at.desc(), Redemption.id)
 
+    async def latest_for_account(self, account_id: str, limit: int) -> Sequence[Redemption]:
+        """Requests of the whole account (all its phones), newest first."""
+        stmt = (
+            select(Redemption)
+            .where(Redemption.account_id == account_id)
+            .order_by(Redemption.created_at.desc(), Redemption.id)
+            .limit(limit)
+        )
+        return (await self.session.execute(stmt)).unique().scalars().all()
+
     async def get_for_update(self, redemption_id: str) -> Redemption | None:
         """Request locked until the end of the transaction (its status is about to change)."""
         stmt = select(Redemption).where(Redemption.id == redemption_id).with_for_update(of=Redemption)

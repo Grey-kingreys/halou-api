@@ -250,3 +250,76 @@ async def test_rewards_permissions(
 
     # The offer has a request: it can be turned off, not deleted
     assert (await client.delete(f"{ADMIN}/offers/{offer['id']}", headers=admin_headers)).status_code == 409
+
+
+async def test_my_redemptions_lists_the_whole_account_newest_first_and_only_its_own(
+    client: AsyncClient, admin_headers: dict
+) -> None:
+    from tests.integration.api.test_once_per_person import second_device
+
+    offer = await _offer(client, admin_headers, costPoints=10)
+    first = await register_challenger(client)
+    other_device = await second_device(client, first)
+    stranger = await register_challenger(client)
+    for phone in (first, stranger):
+        await _give_points(phone, 100)
+    older, newer, theirs = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
+    assert (await _redeem(client, first, offer["id"], older)).status_code == 201
+    assert (await _redeem(client, other_device, offer["id"], newer)).status_code == 201
+    assert (await _redeem(client, stranger, offer["id"], theirs)).status_code == 201
+
+    for phone in (first, other_device):
+        response = await client.get("/api/v1/me/redemptions", headers=phone)
+        assert response.status_code == 200, response.text
+        rows = response.json()
+        assert [r["id"] for r in rows] == [newer, older]  # newest first, the stranger's request never shows
+        assert set(rows[0]) == {
+            "id",
+            "offerId",
+            "offerTitle",
+            "displayValue",
+            "points",
+            "status",
+            "createdAt",
+            "decidedAt",
+        }
+        assert rows[0]["status"] == "en_attente" and rows[0]["decidedAt"] is None and rows[0]["points"] == 10
+
+    decided = await client.post(
+        f"{ADMIN}/redemptions/{older}/decision",
+        headers=admin_headers,
+        json={"status": "refusee", "note": "Stock épuisé"},
+    )
+    assert decided.status_code == 200, decided.text
+    mine = (await client.get("/api/v1/me/redemptions", headers=first)).json()
+    refused = next(r for r in mine if r["id"] == older)
+    assert refused["status"] == "refusee" and refused["decidedAt"] and "decisionNote" not in refused
+
+
+async def test_my_redemptions_is_limited_to_the_last_fifty(client: AsyncClient, admin_headers: dict) -> None:
+    offer = await _offer(client, admin_headers, costPoints=1)
+    phone = await register_challenger(client)
+    await _give_points(phone, 100)
+    async with session_scope() as s:
+        contributor = (
+            await s.execute(
+                select(m.Contributor).where(m.Contributor.token_hash == hash_device_token(phone["X-Device-Token"]))
+            )
+        ).scalar_one()
+        for _ in range(55):
+            s.add(
+                m.Redemption(
+                    contributor_id=contributor.id,
+                    account_id=contributor.account_id,
+                    offer_id=offer["id"],
+                    offer_title="x",
+                    display_value="x",
+                    points=1,
+                )
+            )
+    assert len((await client.get("/api/v1/me/redemptions", headers=phone)).json()) == 50
+
+
+async def test_my_redemptions_needs_an_account(client: AsyncClient, seeded: None) -> None:
+    response = await client.get("/api/v1/me/redemptions", headers=await register_device(client))
+    assert response.status_code == 403 and response.json()["error"]["code"] == "compte_requis"

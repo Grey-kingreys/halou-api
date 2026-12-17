@@ -257,7 +257,7 @@ async def test_points_are_credited_only_at_validation_pending_then_confirmed(
     recording_id = await send_voice(client, device)
     assert await points(client, device) == {
         "confirmedPoints": 0,
-        "pendingPoints": 0,
+        "pendingPoints": 10,  # a voice waiting for its decision is 10 points that may come
         "streakDays": 1,
         "streakBonusPoints": 0,
         "contributedToday": True,
@@ -266,8 +266,15 @@ async def test_points_are_credited_only_at_validation_pending_then_confirmed(
     listeners = [await register_challenger(client) for _ in range(3)]
     for listener in listeners[:2]:
         await vote_yes(client, listener, recording_id)
-    assert (await points(client, device))["pendingPoints"] == 0  # 2 avis ne valident pas : rien n'est crédité
-    assert (await points(client, listeners[0]))["pendingPoints"] == 0
+    # 2 avis ne valident pas : rien n'est crédité, les points possibles restent en attente
+    assert (await points(client, device))["pendingPoints"] == 10
+    assert (await points(client, listeners[0])) | {"streakDays": 0} == {
+        "confirmedPoints": 0,
+        "pendingPoints": 2,
+        "streakDays": 0,
+        "streakBonusPoints": 0,
+        "contributedToday": True,
+    }
 
     await vote_yes(client, listeners[2], recording_id)  # 3e avis : la voix est validée
     author = await points(client, device)
@@ -349,3 +356,13 @@ async def test_streak_counts_consecutive_days_and_survives_until_the_end_of_tomo
     streak = await points(client, device)
     assert streak["streakDays"] == 3 and streak["contributedToday"] is True
     assert streak["streakBonusPoints"] == 2  # 1 point par jour à partir du deuxième
+
+
+async def test_a_no_vote_is_never_shown_as_pending_points(client: AsyncClient, device: dict) -> None:
+    recording_id = await send_voice(client, device)
+    listener = await register_challenger(client)
+    batch = {"items": [{"id": str(uuid.uuid4()), "recordingId": recording_id, "vote": "non"}]}
+    response = await client.post("/api/v1/validations", headers=listener, json=batch)
+    assert response.json()["items"][0]["result"] == "accepte"
+    # A "non" voter never earns points for this voice: nothing is announced as pending.
+    assert (await points(client, listener))["pendingPoints"] == 0

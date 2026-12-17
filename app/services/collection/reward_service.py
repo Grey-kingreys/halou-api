@@ -50,6 +50,16 @@ class RewardService:
         """Offers shown to contributors, in display order."""
         return await self.offers.list_ordered(active_only=True)
 
+    async def my_requests(self, contributor: Contributor, limit: int = 50) -> Sequence[Redemption]:
+        """The last exchange requests of the contributor's account, newest first.
+
+        Raises:
+            AccountRequiredError: phone without a Challenger account.
+        """
+        if not contributor.account_id:
+            raise AccountRequiredError("Créez votre compte pour échanger vos points.")
+        return await self.redemptions.latest_for_account(contributor.account_id, limit)
+
     async def request(self, contributor: Contributor, redemption_id: str, offer_id: str) -> dict:
         """Create an exchange request and debit its points (idempotent on `redemption_id`).
 
