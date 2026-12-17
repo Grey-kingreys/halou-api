@@ -24,6 +24,19 @@ class RecordingRepository(BaseRepository[Recording]):
         """Requête filtrée du back-office (les plus récents d'abord)."""
         return self._apply_filters(select(Recording), filters).order_by(Recording.received_at.desc())
 
+    async def get_for_update(self, recording_id: str) -> Recording | None:
+        """Lock the voice row until the end of the transaction and re-read it (counters and status are fresh).
+
+        `of=Recording` because the prompt is an outer join, which PostgreSQL cannot lock.
+        """
+        stmt = (
+            select(Recording)
+            .where(Recording.id == recording_id)
+            .with_for_update(of=Recording)
+            .execution_options(populate_existing=True)
+        )
+        return (await self.session.execute(stmt)).unique().scalar_one_or_none()
+
     async def existing_ids(self, ids: list[str], contributor_id: str) -> list[str]:
         """Parmi ces identifiants, ceux que ce contributeur a déjà envoyés."""
         if not ids:

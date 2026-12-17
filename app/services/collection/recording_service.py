@@ -178,11 +178,14 @@ class RecordingService:
 
     async def vote_batch(self, contributor: Contributor, items: list[ValidationIn]) -> list[dict]:
         """Enregistre un lot d'avis ; chaque élément a son propre résultat, le lot n'échoue jamais en bloc."""
-        results = []
-        for item in items:
+        results: list[dict] = [{}] * len(items)
+        # Each vote locks its voice: process in voice order (stable, so same-voice items keep their received order)
+        # so two batches never wait on each other; results are returned in the received order.
+        for index in sorted(range(len(items)), key=lambda i: items[i].recording_id):
+            item = items[index]
             result, code = await self._vote(contributor, item)
             VALIDATIONS_TOTAL.labels(item.vote, result).inc()
-            results.append({"id": item.id, "result": result, "code": code})
+            results[index] = {"id": item.id, "result": result, "code": code}
         contributor.last_seen_at = utcnow()
         return results
 
@@ -190,7 +193,7 @@ class RecordingService:
         validation_id = item.id.lower()
         if await self.validations.get(validation_id) is not None:
             return SyncResult.ALREADY_RECEIVED, None
-        recording = await self.recordings.get(item.recording_id)
+        recording = await self.recordings.get_for_update(item.recording_id)
         if recording is None:
             return SyncResult.REFUSED, "enregistrement_introuvable"
         if recording.contributor_id == contributor.id or await self._recorded_by_person(contributor, recording):
@@ -250,7 +253,9 @@ class RecordingService:
 
     async def review(self, recording_id: str, payload: RecordingReview, user: AuthenticatedUser) -> Recording:
         """Contrôle d'un linguiste : sa décision l'emporte sur les votes."""
-        recording = await self.recordings.get_or_404(recording_id)
+        recording = await self.recordings.get_for_update(recording_id)  # a simultaneous vote must not overwrite this
+        if recording is None:
+            raise NotFoundError("Enregistrement introuvable.", details={"id": recording_id})
         if recording.status == RecordingStatus.WITHDRAWN:
             raise ConflictError("Enregistrement retiré par son auteur : il ne peut plus être modifié.")
         changes = payload.model_dump(exclude_unset=True)
