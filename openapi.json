@@ -6455,6 +6455,243 @@
         }
       }
     },
+    "/api/v1/admin/campaigns": {
+      "get": {
+        "tags": [
+          "Administration : Campagnes"
+        ],
+        "summary": "List Campaigns",
+        "description": "Every campaign with its progress: the oldest submitted first, otherwise the latest first.",
+        "operationId": "list_campaigns_api_v1_admin_campaigns_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CampaignStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 12,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_CampaignOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/campaigns/{campaign_id}/status": {
+      "post": {
+        "tags": [
+          "Administration : Campagnes"
+        ],
+        "summary": "Change Campaign Status",
+        "description": "Activate a submitted campaign (`active`), or finish a submitted or active one (`terminee`).\n\n409 when the change is not allowed from the current status. Recorded in the audit log.",
+        "operationId": "change_campaign_status_api_v1_admin_campaigns__campaign_id__status_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignStatusIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action incompatible avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/users": {
       "get": {
         "tags": [
@@ -7794,6 +8031,732 @@
           }
         }
       }
+    },
+    "/api/v1/collaborator/campaigns": {
+      "get": {
+        "tags": [
+          "Collaborateur : Campagnes"
+        ],
+        "summary": "List Own Campaigns",
+        "description": "The campaigns created by the signed-in collaborator, the latest first, with their progress.",
+        "operationId": "list_own_campaigns_api_v1_collaborator_campaigns_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 12,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_CampaignOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Collaborateur : Campagnes"
+        ],
+        "summary": "Create Campaign",
+        "description": "Create a draft campaign; `submit: true` sends it at once to the administrators. Recorded in the audit log.",
+        "operationId": "create_campaign_api_v1_collaborator_campaigns_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/collaborator/campaigns/{campaign_id}": {
+      "get": {
+        "tags": [
+          "Collaborateur : Campagnes"
+        ],
+        "summary": "Get Own Campaign",
+        "description": "One campaign of the collaborator; 404 for a campaign of someone else.",
+        "operationId": "get_own_campaign_api_v1_collaborator_campaigns__campaign_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Collaborateur : Campagnes"
+        ],
+        "summary": "Update Campaign",
+        "description": "Change a draft campaign; 409 once it was sent. Recorded in the audit log.",
+        "operationId": "update_campaign_api_v1_collaborator_campaigns__campaign_id__patch",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action incompatible avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/collaborator/campaigns/{campaign_id}/submit": {
+      "post": {
+        "tags": [
+          "Collaborateur : Campagnes"
+        ],
+        "summary": "Submit Campaign",
+        "description": "Send a draft campaign to the administrators (status `soumise`). Recorded in the audit log.",
+        "operationId": "submit_campaign_api_v1_collaborator_campaigns__campaign_id__submit_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action incompatible avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/collaborator/samples": {
+      "get": {
+        "tags": [
+          "Collaborateur : Campagnes"
+        ],
+        "summary": "List Samples",
+        "description": "A few validated voices of a language (and theme), picked at random, without anything about who speaks.",
+        "operationId": "list_samples_api_v1_collaborator_samples_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "languageCode",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 8,
+              "title": "Languagecode"
+            }
+          },
+          {
+            "name": "theme",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "salutations",
+                    "famille",
+                    "sante",
+                    "agriculture",
+                    "commerce",
+                    "nombres",
+                    "vie_quotidienne",
+                    "education",
+                    "meteo",
+                    "contes"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Theme"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SampleOut"
+                  },
+                  "title": "Response List Samples Api V1 Collaborator Samples Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/collaborator/samples/{recording_id}/audio": {
+      "get": {
+        "tags": [
+          "Collaborateur : Campagnes"
+        ],
+        "summary": "Get Sample Audio",
+        "description": "Audio of a validated voice; 404 for any voice not validated.",
+        "operationId": "get_sample_audio_api_v1_collaborator_samples__recording_id__audio_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "recording_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Recording Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "audio/*": {}
+            }
+          },
+          "422": {
+            "description": "Données fournies invalides : le détail des champs est dans `details.errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes : quota dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne du serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification absente, invalide ou expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droits insuffisants pour cette action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -8095,6 +9058,395 @@
         ],
         "title": "Breakdowns",
         "description": "Volumes par région, genre, tranche d'âge et parcours, triés par clé."
+      },
+      "CampaignCreate": {
+        "properties": {
+          "organization": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 2,
+            "title": "Organization",
+            "examples": [
+              "Institut Pasteur de Guinée"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 3,
+            "title": "Title",
+            "examples": [
+              "50 heures de soussou sur la santé"
+            ]
+          },
+          "languageCode": {
+            "type": "string",
+            "maxLength": 8,
+            "minLength": 2,
+            "title": "Languagecode",
+            "examples": [
+              "sus"
+            ]
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "salutations",
+              "famille",
+              "sante",
+              "agriculture",
+              "commerce",
+              "nombres",
+              "vie_quotidienne",
+              "education",
+              "meteo",
+              "contes"
+            ],
+            "title": "Theme"
+          },
+          "targetHours": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Targethours",
+            "description": "Objectif en heures de voix validées."
+          },
+          "budgetGnf": {
+            "type": "integer",
+            "maximum": 1000000000000.0,
+            "minimum": 0.0,
+            "title": "Budgetgnf",
+            "description": "Budget en francs guinéens (affiché, non prélevé)."
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date",
+            "title": "Startson"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "title": "Endson"
+          },
+          "submit": {
+            "type": "boolean",
+            "title": "Submit",
+            "description": "Vrai : envoyée tout de suite aux administrateurs.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "organization",
+          "title",
+          "languageCode",
+          "theme",
+          "targetHours",
+          "budgetGnf",
+          "startsOn",
+          "endsOn"
+        ],
+        "title": "CampaignCreate",
+        "description": "New campaign, kept as a draft unless `submit` sends it at once to the administrators."
+      },
+      "CampaignDay": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "hoursRecorded": {
+            "type": "number",
+            "title": "Hoursrecorded"
+          },
+          "hoursValidated": {
+            "type": "number",
+            "title": "Hoursvalidated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "hoursRecorded",
+          "hoursValidated"
+        ],
+        "title": "CampaignDay",
+        "description": "Hours of one day for a campaign, by creation date of the voices."
+      },
+      "CampaignOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "organization": {
+            "type": "string",
+            "title": "Organization"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "languageCode": {
+            "type": "string",
+            "title": "Languagecode"
+          },
+          "theme": {
+            "type": "string",
+            "title": "Theme"
+          },
+          "targetHours": {
+            "type": "integer",
+            "title": "Targethours"
+          },
+          "budgetGnf": {
+            "type": "integer",
+            "title": "Budgetgnf"
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date",
+            "title": "Startson"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "title": "Endson"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CampaignStatus"
+          },
+          "createdByName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Createdbyname"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updatedat"
+          },
+          "missionsCount": {
+            "type": "integer",
+            "title": "Missionscount",
+            "description": "Missions liées ; 0 : la progression compte la langue et le thème."
+          },
+          "hoursRecorded": {
+            "type": "number",
+            "title": "Hoursrecorded",
+            "description": "Heures collectées qui comptent pour la campagne."
+          },
+          "hoursValidated": {
+            "type": "number",
+            "title": "Hoursvalidated",
+            "description": "Heures validées qui comptent pour la campagne."
+          },
+          "progressPercent": {
+            "type": "integer",
+            "title": "Progresspercent",
+            "description": "Heures validées sur l'objectif, en pourcentage (peut dépasser 100)."
+          },
+          "budgetCommittedGnf": {
+            "type": "integer",
+            "title": "Budgetcommittedgnf",
+            "description": "Budget engagé estimé : part du budget égale à la progression."
+          },
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignDay"
+            },
+            "type": "array",
+            "title": "Daily",
+            "description": "Heures par jour sur les 30 derniers jours de la campagne."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "organization",
+          "title",
+          "languageCode",
+          "theme",
+          "targetHours",
+          "budgetGnf",
+          "startsOn",
+          "endsOn",
+          "status",
+          "createdByName",
+          "createdAt",
+          "updatedAt",
+          "missionsCount",
+          "hoursRecorded",
+          "hoursValidated",
+          "progressPercent",
+          "budgetCommittedGnf",
+          "daily"
+        ],
+        "title": "CampaignOut",
+        "description": "A campaign with its computed progress."
+      },
+      "CampaignStatus": {
+        "type": "string",
+        "enum": [
+          "brouillon",
+          "soumise",
+          "active",
+          "terminee"
+        ],
+        "title": "CampaignStatus",
+        "description": "Life of a campaign: written by its collaborator, then opened and closed by an administrator."
+      },
+      "CampaignStatusIn": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "terminee"
+            ],
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "CampaignStatusIn",
+        "description": "Status change made by an administrator: activate a submitted campaign, or finish it."
+      },
+      "CampaignUpdate": {
+        "properties": {
+          "organization": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 150,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 150,
+                "minLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "languageCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Languagecode"
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "salutations",
+                  "famille",
+                  "sante",
+                  "agriculture",
+                  "commerce",
+                  "nombres",
+                  "vie_quotidienne",
+                  "education",
+                  "meteo",
+                  "contes"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme"
+          },
+          "targetHours": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targethours"
+          },
+          "budgetGnf": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budgetgnf"
+          },
+          "startsOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Startson"
+          },
+          "endsOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endson"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CampaignUpdate",
+        "description": "Partial change of a draft campaign."
       },
       "ChallengerConfirmIn": {
         "properties": {
@@ -9999,6 +11351,38 @@
           "total"
         ],
         "title": "Page[AuditLogOut]"
+      },
+      "Page_CampaignOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Nombre total d'éléments, toutes pages confondues."
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset",
+            "default": 0
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit",
+            "default": 12
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "Page[CampaignOut]"
       },
       "Page_ContributorAdminOut_": {
         "properties": {
@@ -11938,6 +13322,55 @@
         "type": "object",
         "title": "RoleUpdate",
         "description": "Modification d'un rôle : nom et description (rôle personnalisé), permissions (sauf Super-administrateur).\n\n`permissions` est la liste complète voulue, pas un ajout : la matrice envoie toutes les cases cochées."
+      },
+      "SampleOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "languageCode": {
+            "type": "string",
+            "title": "Languagecode"
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme"
+          },
+          "durationMs": {
+            "type": "integer",
+            "title": "Durationms"
+          },
+          "promptTextFr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompttextfr",
+            "description": "Ce qui était demandé, en français."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "languageCode",
+          "theme",
+          "durationMs",
+          "promptTextFr"
+        ],
+        "title": "SampleOut",
+        "description": "A validated voice offered for listening: no speaker data, only what was asked."
       },
       "StatusChange": {
         "properties": {
