@@ -30,9 +30,10 @@ async def test_catalog_and_matrix_are_reserved_to_super_admin(
 
 
 async def test_roles_list_shows_effective_and_default_permissions(client: AsyncClient, admin_headers: dict) -> None:
-    """Les trois rôles prévus d'abord, avec permissions, valeurs par défaut et nombre de comptes."""
+    """Les rôles prévus d'abord, avec permissions, valeurs par défaut et nombre de comptes."""
     response = await client.get(ROLES, headers=admin_headers)
-    assert [r["name"] for r in response.json()] == ["Super-administrateur", "Linguiste", "Analyste"]
+    names = [r["name"] for r in response.json()]
+    assert names == ["Super-administrateur", "Linguiste", "Analyste", "Collaborateur"]
     roles = {r["name"]: r for r in response.json()}
     admin, editor = roles["Super-administrateur"], roles["Linguiste"]
     assert admin["isLocked"] is True and "users:manage" in admin["permissions"]

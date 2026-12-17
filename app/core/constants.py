@@ -17,6 +17,7 @@ class RoleName(StrEnum):
     SUPER_ADMIN = "Super-administrateur"
     LINGUIST = "Linguiste"
     ANALYST = "Analyste"
+    COLLABORATOR = "Collaborateur"  # lab, NGO or operator that funds campaigns (its own space, not the admin one)
 
 
 SYSTEM_ACTOR = "Système"
@@ -256,6 +257,30 @@ class RedemptionStatus(StrEnum):
     PENDING = "en_attente"
     SERVED = "servie"  # in the demo nothing is actually sent
     REFUSED = "refusee"  # the points are given back
+
+
+# ---------------------------------------------------------------------------
+# Collaborator campaigns (a lab, an NGO or an operator funds a collection)
+# ---------------------------------------------------------------------------
+class CampaignStatus(StrEnum):
+    """Life of a campaign: written by its collaborator, then opened and closed by an administrator."""
+
+    DRAFT = "brouillon"  # the collaborator can still change it
+    SUBMITTED = "soumise"  # waiting for an administrator
+    ACTIVE = "active"  # collection under way
+    FINISHED = "terminee"  # closed (goal reached, dates over, or turned down)
+
+
+CAMPAIGN_OWNER_TRANSITIONS: dict[CampaignStatus, set[CampaignStatus]] = {
+    CampaignStatus.DRAFT: {CampaignStatus.SUBMITTED},
+}
+"""Changes a collaborator can make to their own campaign."""
+
+CAMPAIGN_ADMIN_TRANSITIONS: dict[CampaignStatus, set[CampaignStatus]] = {
+    CampaignStatus.SUBMITTED: {CampaignStatus.ACTIVE, CampaignStatus.FINISHED},
+    CampaignStatus.ACTIVE: {CampaignStatus.FINISHED},
+}
+"""Changes an administrator can make to any campaign."""
 
 
 class SyncResult(StrEnum):

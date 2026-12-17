@@ -52,7 +52,16 @@ security._DUMMY_HASH = security.hash_password("compte-inexistant")
 # --- Niveaux de tests ---------------------------------------------------------------------------------------------
 # Le dossier d'un test décide de son niveau : `uv run pytest -m unit` ne lance que les tests unitaires, etc.
 LEVELS = ("unit", "integration", "regression", "contract", "a_faire")
-_DATABASE_FIXTURES = {"db", "seeded", "client", "admin_headers", "linguist_headers", "analyst_headers", "device"}
+_DATABASE_FIXTURES = {
+    "db",
+    "seeded",
+    "client",
+    "admin_headers",
+    "linguist_headers",
+    "analyst_headers",
+    "collaborator_headers",
+    "device",
+}
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
@@ -83,6 +92,7 @@ PASSWORD = "MotDePasse!Test2026"
 ADMIN_EMAIL = "admin@test.gn"
 LINGUIST_EMAIL = "linguiste@test.gn"
 ANALYST_EMAIL = "analyste@test.gn"
+COLLABORATOR_EMAIL = "collaborateur@test.gn"
 
 
 @pytest.fixture
@@ -109,6 +119,7 @@ async def seeded(db: None) -> None:
             (ADMIN_EMAIL, "Admin Test", RoleName.SUPER_ADMIN),
             (LINGUIST_EMAIL, "Mariama Diallo", RoleName.LINGUIST),
             (ANALYST_EMAIL, "Sekou Camara", RoleName.ANALYST),
+            (COLLABORATOR_EMAIL, "ONG Santé Test", RoleName.COLLABORATOR),
         ):
             s.add(m.User(email=email, full_name=name, hashed_password=hash_password(PASSWORD), role_id=roles[role].id))
         s.add_all(
@@ -211,6 +222,12 @@ async def linguist_headers(client: AsyncClient, seeded: None) -> dict[str, str]:
 async def analyst_headers(client: AsyncClient, seeded: None) -> dict[str, str]:
     """En-têtes de l'analyste."""
     return await _login(client, ANALYST_EMAIL)
+
+
+@pytest.fixture
+async def collaborator_headers(client: AsyncClient, seeded: None) -> dict[str, str]:
+    """Headers of the collaborator (Collaborateur role)."""
+    return await _login(client, COLLABORATOR_EMAIL)
 
 
 # --- Application mobile -------------------------------------------------------------------------------------------

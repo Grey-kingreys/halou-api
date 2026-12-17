@@ -33,6 +33,7 @@ ROLE_DESCRIPTIONS = {
     RoleName.SUPER_ADMIN: "Accès complet : langues, consignes, voix, export, comptes et journal",
     RoleName.LINGUIST: "Langues et guides vocaux, consignes, contrôle et transcription des voix",
     RoleName.ANALYST: "Tableau de bord, écoute, contributeurs et export du jeu de données",
+    RoleName.COLLABORATOR: "Labo, ONG ou opérateur : ses campagnes et des échantillons de voix validées",
 }
 
 # Codes ISO 639-3 : fuf = Pular (Fouta-Djalon), sus = Soussou, emk = Malinké (maninkakan oriental), kpl = Kpelé

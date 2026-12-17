@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     # Demo back-office account created by scripts/seed_demo.py (fake credentials; empty = no account)
     DEMO_ADMIN_EMAIL: str = ""
     DEMO_ADMIN_PASSWORD: str = ""
+    # Demo collaborator account (Collaborateur role) created by scripts/seed_demo.py; no password = no account
+    DEMO_COLLABORATOR_EMAIL: str = "collaborateur@kumakaan.gn"
+    DEMO_COLLABORATOR_PASSWORD: str = ""
     # Demo missions (published prompts with images and a beep) created at startup by scripts/init_db.py
     DEMO_MISSIONS: bool = False
 

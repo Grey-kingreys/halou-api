@@ -37,5 +37,7 @@ class Prompt(TimestampMixin, Base):
         deferred=False,
     )
     status: Mapped[str] = mapped_column(String(20), default=ContentStatus.DRAFT, index=True)
+    # Campaign that funds this mission, if any: the campaign progress then counts the voices of its missions
+    campaign_id: Mapped[str | None] = mapped_column(ForeignKey("campaigns.id", ondelete="SET NULL"), index=True)
     created_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     updated_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

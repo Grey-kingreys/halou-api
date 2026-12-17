@@ -31,6 +31,9 @@ class Permission(StrEnum):
     MODERATION_READ = "moderation:read"  # flagged voices, suspicious accounts, cross validators
     MODERATION_WRITE = "moderation:write"  # flag a voice, keep it or remove it
     REWARDS_MANAGE = "rewards:manage"  # reward offers and point exchange requests
+    CAMPAIGNS_OWN = "campaigns:own"  # a collaborator creates and follows their own campaigns
+    CAMPAIGNS_MANAGE = "campaigns:manage"  # see every campaign, activate or finish it
+    SAMPLES_LISTEN = "samples:listen"  # listen to a few validated voices, without any speaker data
     USERS_MANAGE = "users:manage"
     AUDIT_READ = "audit:read"
 
@@ -47,6 +50,7 @@ class PermissionInfo:
 
 CONTENT, VOICES, ADMIN, GENERAL = "Langues et consignes", "Voix collectées", "Administration", "Général"
 REWARDS = "Points et récompenses"
+CAMPAIGNS = "Campagnes"
 
 PERMISSION_CATALOG: dict[Permission, PermissionInfo] = {
     Permission.DASHBOARD_READ: PermissionInfo(GENERAL, "Voir le tableau de bord", "Statistiques de collecte."),
@@ -72,6 +76,15 @@ PERMISSION_CATALOG: dict[Permission, PermissionInfo] = {
     ),
     Permission.REWARDS_MANAGE: PermissionInfo(
         REWARDS, "Gérer les récompenses", "Offres d'échange de points, demandes à servir ou refuser.", True
+    ),
+    Permission.CAMPAIGNS_OWN: PermissionInfo(
+        CAMPAIGNS, "Gérer ses campagnes", "Créer une campagne, l'envoyer et suivre sa progression."
+    ),
+    Permission.CAMPAIGNS_MANAGE: PermissionInfo(
+        CAMPAIGNS, "Gérer toutes les campagnes", "Voir toutes les campagnes, les activer ou les terminer."
+    ),
+    Permission.SAMPLES_LISTEN: PermissionInfo(
+        CAMPAIGNS, "Écouter des échantillons", "Quelques voix validées, sans rien sur la personne qui parle."
     ),
     Permission.USERS_MANAGE: PermissionInfo(
         ADMIN, "Gérer les comptes et les rôles", "Réservée au Super-administrateur.", True
@@ -102,21 +115,25 @@ _ANALYST = _BASE | {
     Permission.DATASET_EXPORT,
 }
 
+# A collaborator works only in their own space: no statistics, no voices with their speaker
+_COLLABORATOR = {Permission.CAMPAIGNS_OWN, Permission.SAMPLES_LISTEN}
+
 ROLE_PERMISSIONS: dict[RoleName, set[Permission]] = {
     RoleName.SUPER_ADMIN: set(Permission),
     RoleName.LINGUIST: _LINGUIST,
     RoleName.ANALYST: _ANALYST,
+    RoleName.COLLABORATOR: _COLLABORATOR,
 }
 
 
 def is_system_role(name: str) -> bool:
-    """Indique si un rôle fait partie des trois rôles prévus.
+    """Tell whether a role is one of the built-in roles.
 
     Args:
-        name: nom du rôle.
+        name: role name.
 
     Returns:
-        True pour Super-administrateur, Linguiste et Analyste ; False pour un rôle personnalisé.
+        True for Super-administrateur, Linguiste, Analyste and Collaborateur; False for a custom role.
     """
     return name in {r.value for r in RoleName}
 

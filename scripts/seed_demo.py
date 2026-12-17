@@ -8,6 +8,8 @@ DEMO_ADMIN_PASSWORD sont renseignés dans .env (identifiants factices, jamais en
 L'audio des consignes est un simple bip : à remplacer par de vraies voix enregistrées par des locuteurs natifs.
 Finally adds cases the Moderation page must spot: a suspicious account, a pair of cross validators and two
 flagged voices; then reward offers and a few point exchange requests in each status.
+Creates a demo collaborator account if DEMO_COLLABORATOR_PASSWORD is set (none otherwise), with three campaigns in
+different statuses, among them "50 heures de soussou sur la santé".
 """
 
 import asyncio
@@ -28,6 +30,7 @@ from sqlalchemy import select
 from app.core.config import settings
 from app.core.constants import (
     AgeRange,
+    CampaignStatus,
     ConsentMethod,
     ContentStatus,
     FlagReason,
@@ -46,6 +49,7 @@ from app.core.security import hash_password
 from app.core.storage import save_recording
 from app.database.base import utcnow
 from app.database.models.collection.account import Account
+from app.database.models.collection.campaign import Campaign
 from app.database.models.collection.contributor import Contributor
 from app.database.models.collection.prompt import Prompt
 from app.database.models.collection.recording import Recording, RecordingFlag, Validation
@@ -90,6 +94,28 @@ async def ensure_demo_account() -> None:
             email=email, full_name="Compte de démo", hashed_password=hash_password(password), role_id=role.id
         )
         print(f"Compte de démo créé : {email}")
+
+
+async def ensure_demo_collaborator() -> None:
+    """Create the demo collaborator account (Collaborateur role) if its password is set and the account is absent."""
+    email, password = settings.DEMO_COLLABORATOR_EMAIL.lower(), settings.DEMO_COLLABORATOR_PASSWORD
+    if not email or not password:
+        print("Compte collaborateur de démo ignoré : DEMO_COLLABORATOR_PASSWORD absent de .env.")
+        return
+    async with session_scope() as session:
+        users = UserRepository(session)
+        if await users.get_by_email(email) is not None:
+            return
+        role = await RoleRepository(session).get_by_name(RoleName.COLLABORATOR)
+        if role is None:
+            sys.exit("Rôles absents : lancer d'abord `uv run python scripts/init_db.py`.")
+        await users.create(
+            email=email,
+            full_name="Aïssatou Bah (ONG Santé Guinée)",
+            hashed_password=hash_password(password),
+            role_id=role.id,
+        )
+        print(f"Compte collaborateur de démo créé : {email}")
 
 
 async def seed_demo_voices() -> None:
@@ -467,6 +493,98 @@ async def seed_rewards() -> None:
     print(f"Récompenses de démonstration : {created} élément(s) créé(s)")
 
 
+# (title, organization, language, theme, goal in validated hours, budget in GNF, start and end in days from today,
+# status, link the published missions of the language)
+CAMPAIGNS = (
+    (
+        "50 heures de soussou sur la santé",
+        "ONG Santé Guinée",
+        "sus",
+        "sante",
+        50,
+        25_000_000,
+        (-30, 60),
+        CampaignStatus.ACTIVE,
+        True,
+    ),
+    (
+        "2 heures de pular sur le marché",
+        "ONG Santé Guinée",
+        "fuf",
+        "commerce",
+        2,
+        1_500_000,
+        (-20, 40),
+        CampaignStatus.SUBMITTED,
+        True,
+    ),
+    (
+        "20 heures de malinké sur l'agriculture",
+        "ONG Santé Guinée",
+        "emk",
+        "agriculture",
+        20,
+        10_000_000,
+        (7, 120),
+        CampaignStatus.DRAFT,
+        False,
+    ),
+)
+
+
+async def seed_campaigns() -> None:
+    """Add the demo campaigns of the demo collaborator, and link missions to the first two (idempotent).
+
+    A linked campaign counts the voices of its missions; the demo missions have no health or market theme, so the
+    first two campaigns get the published missions of their language to show some progress.
+    """
+    created = 0
+    today = utcnow().date()
+    async with session_scope() as session:
+        owner = await UserRepository(session).get_by_email(settings.DEMO_COLLABORATOR_EMAIL.lower())
+        if owner is None:
+            print("Campagnes de démonstration ignorées : pas de compte collaborateur de démo.")
+            return
+        active = {lang.code for lang in await LanguageRepository(session).list_ordered(active_only=True)}
+        for index, (title, organization, language, theme, hours, budget, days, status, link) in enumerate(CAMPAIGNS):
+            if language not in active:
+                continue
+            campaign_id = _demo_id("campaign", index)
+            if await session.get(Campaign, campaign_id) is None:
+                session.add(
+                    Campaign(
+                        id=campaign_id,
+                        organization=organization,
+                        title=title,
+                        language_code=language,
+                        theme=theme,
+                        target_hours=hours,
+                        budget_gnf=budget,
+                        starts_on=today + timedelta(days=days[0]),
+                        ends_on=today + timedelta(days=days[1]),
+                        status=status,
+                        created_by_id=owner.id,
+                        created_by_name=owner.full_name,
+                    )
+                )
+                await session.flush()
+                created += 1
+            if link:
+                missions = (
+                    await session.execute(
+                        select(Prompt).where(
+                            Prompt.language_code == language,
+                            Prompt.status == ContentStatus.PUBLISHED,
+                            Prompt.campaign_id.is_(None),
+                        )
+                    )
+                ).scalars()
+                for mission in missions:
+                    mission.campaign_id = campaign_id
+        await session.flush()
+    print(f"Campagnes de démonstration : {created} créée(s)")
+
+
 def _demo_id(kind: str, index: int) -> str:
     """Deterministic identifier of a demo row, so a rerun finds what it already created."""
     return str(uuid.uuid5(DEMO_NAMESPACE, f"{kind}-{index}"))
@@ -477,10 +595,12 @@ async def main() -> None:
     if settings.is_production:
         sys.exit("Données de démonstration interdites en production.")
     await ensure_demo_account()
+    await ensure_demo_collaborator()
     await ensure_demo_missions(refresh_existing=True)
     await seed_demo_voices()
     await seed_moderation_cases()
     await seed_rewards()
+    await seed_campaigns()
     await dispose_engine()
 
 
