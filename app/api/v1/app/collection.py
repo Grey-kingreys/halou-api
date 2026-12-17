@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from app.api.dependencies import CurrentChallengerContributor, CurrentContributor, DbSession
 from app.core.constants import SyncResult
 from app.core.exceptions import error_responses
+from app.core.storage import audio_response
 from app.schemas.collection.prompt import TaskOut
 from app.schemas.collection.recording import (
     RecordingReceipt,
@@ -114,7 +115,7 @@ async def list_validation_tasks(
 async def get_recording_audio(recording_id: str, contributor: CurrentContributor, session: DbSession) -> FileResponse:
     """Audio d'une voix : pour son auteur, ou pour un compte Challenger qui l'écoute dans la même langue."""
     path, mime = await RecordingService(session).audio_for_listener(contributor, recording_id)
-    return FileResponse(path, media_type=mime)
+    return audio_response(path, mime)
 
 
 @router.post("/validations", response_model=SyncBatchResult, responses=error_responses(403))

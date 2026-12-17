@@ -11,12 +11,43 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from fastapi import UploadFile
+from fastapi.responses import FileResponse
 
 from app.core.config import settings
 from app.core.exceptions import ValidationError
 
 
 _CHUNK = 64 * 1024
+
+# Explicit audio types for every extension sniff_audio can store (plus .opus): the platform mimetypes table
+# misses some (served as text/plain or octet-stream) and maps .webm and .3gp to video types
+AUDIO_MIME_BY_EXTENSION = {
+    ".ogg": "audio/ogg",
+    ".opus": "audio/ogg",
+    ".webm": "audio/webm",
+    ".m4a": "audio/mp4",
+    ".wav": "audio/wav",
+    ".mp3": "audio/mpeg",
+    ".flac": "audio/flac",
+    ".amr": "audio/amr",
+    ".3gp": "audio/3gpp",  # the platform table says video/3gpp: every 3gp stored here is a voice
+}
+
+# A voice never changes once stored, but it is private: browsers may keep it for a day, shared caches may not
+VOICE_CACHE_CONTROL = "private, max-age=86400"
+
+
+def audio_response(path: str, mime_type: str) -> FileResponse:
+    """Serve a stored voice with a private one-day cache (FileResponse already sets ETag and Last-Modified).
+
+    Args:
+        path: file on disk.
+        mime_type: stored audio type.
+
+    Returns:
+        The file response.
+    """
+    return FileResponse(path, media_type=mime_type, headers={"Cache-Control": VOICE_CACHE_CONTROL})
 
 
 @dataclass(frozen=True)

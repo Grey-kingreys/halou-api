@@ -6,11 +6,12 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES
 from starlette.responses import JSONResponse, Response
 
 from app.core.config import settings
 from app.core.logging import get_logger
-from app.core.rate_limiting import client_key, rate_limiter
+from app.core.rate_limiting import RATE_LIMIT_WINDOW_SECONDS, global_quota_checks, rate_limiter
 from app.observability.correlation import CORRELATION_HEADER, bind_correlation_id, new_correlation_id
 from app.observability.metrics import HTTP_REQUEST_DURATION, HTTP_REQUESTS_TOTAL
 
@@ -19,6 +20,9 @@ logger = get_logger("http")
 
 # Chemins exclus du quota et des logs d'accès détaillés
 _QUIET_PATHS = ("/metrics", f"{settings.API_V1_PREFIX}/health")
+
+# Already compressed (or not compressible) payloads: gzip only costs CPU and breaks range requests on audio
+GZIP_EXCLUDED_CONTENT_TYPES = (*DEFAULT_EXCLUDED_CONTENT_TYPES, "audio/*", "image/*", "application/octet-stream")
 
 
 class CorrelationIdMiddleware(BaseHTTPMiddleware):
@@ -110,24 +114,32 @@ class GlobalRateLimitMiddleware(BaseHTTPMiddleware):
         Returns:
             La réponse (avec X-RateLimit-Remaining), ou une réponse 429.
         """
-        if request.url.path.startswith(_QUIET_PATHS):
+        checks = [] if request.url.path.startswith(_QUIET_PATHS) else global_quota_checks(request)
+        if not checks:
             return await call_next(request)
-        allowed, remaining = await rate_limiter.hit(client_key(request))
+        # Every counter of the request is checked and recorded in one Redis round trip, nothing after the route
+        allowed, remaining = await rate_limiter.hit_all(checks)
         if not allowed:
-            return JSONResponse(
-                status_code=429,
-                content={
-                    "error": {
-                        "code": "trop_de_requetes",
-                        "message": "Trop de requêtes, veuillez réessayer plus tard.",
-                        "details": {},
-                        "correlation_id": getattr(request.state, "correlation_id", None),
-                    }
-                },
-            )
+            return self._too_many_requests(request)
         response = await call_next(request)
         response.headers["X-RateLimit-Remaining"] = str(remaining)
         return response
+
+    @staticmethod
+    def _too_many_requests(request: Request) -> JSONResponse:
+        """Build the 429 answer (same body as before, with Retry-After)."""
+        return JSONResponse(
+            status_code=429,
+            headers={"Retry-After": str(RATE_LIMIT_WINDOW_SECONDS)},
+            content={
+                "error": {
+                    "code": "trop_de_requetes",
+                    "message": "Trop de requêtes, veuillez réessayer plus tard.",
+                    "details": {},
+                    "correlation_id": getattr(request.state, "correlation_id", None),
+                }
+            },
+        )
 
 
 def register_middlewares(app: FastAPI) -> None:
@@ -138,7 +150,7 @@ def register_middlewares(app: FastAPI) -> None:
     Args:
         app: application FastAPI.
     """
-    app.add_middleware(GZipMiddleware, minimum_size=1024)
+    app.add_middleware(GZipMiddleware, minimum_size=1024, exclude_content_types=GZIP_EXCLUDED_CONTENT_TYPES)
     app.add_middleware(SecurityHeadersMiddleware)
     if not settings.is_test:
         app.add_middleware(GlobalRateLimitMiddleware)

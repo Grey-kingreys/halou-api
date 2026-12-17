@@ -10,6 +10,7 @@ from app.core.authentication import AuthenticatedUser
 from app.core.constants import AgeRange, Gender, RecordingStatus, Region
 from app.core.exceptions import error_responses
 from app.core.permissions import Permission
+from app.core.storage import audio_response
 from app.database.repositories.collection.contributor_repository import ContributorRepository
 from app.database.repositories.collection.recording_repository import RecordingRepository
 from app.schemas.collection.contributor import ContributorAdminOut
@@ -57,7 +58,7 @@ async def get_recording(recording_id: str, _: Listener, session: DbSession) -> o
 async def get_recording_audio(recording_id: str, _: Listener, session: DbSession) -> FileResponse:
     """Écoute d'un enregistrement."""
     path, mime = await RecordingService(session).audio_for_admin(recording_id)
-    return FileResponse(path, media_type=mime)
+    return audio_response(path, mime)
 
 
 @router.patch("/recordings/{recording_id}", response_model=RecordingAdminOut, responses=error_responses(404, 409))

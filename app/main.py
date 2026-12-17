@@ -1,6 +1,8 @@
 """Ce fichier sert à créer l'application FastAPI : middlewares, routes, cycle de vie et métriques."""
 
 import hmac
+import mimetypes
+import re
 
 from fastapi import FastAPI, Request
 from fastapi.responses import Response
@@ -13,6 +15,7 @@ from app.core.config import settings
 from app.core.exceptions import error_responses, register_exception_handlers
 from app.core.lifespan import lifespan
 from app.core.middleware import register_middlewares
+from app.core.storage import AUDIO_MIME_BY_EXTENSION
 from app.observability.metrics import render_metrics
 
 
@@ -67,21 +70,36 @@ OPENAPI_TAGS: list[dict[str, str]] = [
 ]
 
 
+for _extension, _mime in AUDIO_MIME_BY_EXTENSION.items():
+    mimetypes.add_type(_mime, _extension)
+
+# Upload names end with a random hex suffix (save_public_media), so a given URL never changes its content
+_VERSIONED_NAME = re.compile(r"-[0-9a-f]{6}\.[a-z0-9]+$")
+MEDIA_IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable"
+MEDIA_REVALIDATE_CACHE_CONTROL = "public, max-age=86400"  # seeded files with a plain name: may be replaced
+
+
 class CrossOriginStaticFiles(StaticFiles):
     """Static files readable from other origins: the PWA and the web app load media from their own domains."""
 
     async def get_response(self, path: str, scope: Scope) -> Response:
-        """Return the file with the cross-origin resource policy header.
+        """Return the file with the cross-origin resource policy and cache headers.
 
         Args:
             path: path of the file under the mounted directory.
             scope: ASGI scope of the request.
 
         Returns:
-            The static response, with `Cross-Origin-Resource-Policy: cross-origin`.
+            The static response, with `Cross-Origin-Resource-Policy: cross-origin` and, on success,
+            a long immutable cache for versioned names (one day with ETag for the others).
         """
         response = await super().get_response(path, scope)
         response.headers["Cross-Origin-Resource-Policy"] = "cross-origin"
+        if response.status_code in (200, 206, 304):
+            versioned = _VERSIONED_NAME.search(path) is not None
+            response.headers["Cache-Control"] = (
+                MEDIA_IMMUTABLE_CACHE_CONTROL if versioned else MEDIA_REVALIDATE_CACHE_CONTROL
+            )
         return response
 
 
